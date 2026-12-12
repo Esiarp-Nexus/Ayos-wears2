@@ -1,0 +1,395 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { ImagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Photo } from '@/components/Photo'
+import { products as previewProducts, type Category, type Product } from '@/data/fixtures'
+import { formatNaira } from '@/lib/format'
+import { seo } from '@/lib/seo'
+import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
+import { useStore } from '@/lib/store'
+
+export const Route = createFileRoute('/admin/products')({
+  head: () => seo({ title: 'Product Management', description: 'Manage AYO’S WEARS products.', path: '/admin/products', noindex: true }),
+  component: AdminProducts,
+})
+
+type ProductImage = { id: string; path: string; url: string }
+type ProductEditor = {
+  id?: string
+  name: string
+  slug: string
+  categoryId: string
+  price: string
+  description: string
+  details: string
+  sizes: string
+  styles: string
+  available: boolean
+  featured: boolean
+  newArrival: boolean
+  popular: boolean
+  images: ProductImage[]
+  files: File[]
+}
+
+const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
+const imageLimit = 8 * 1024 * 1024
+
+function slugify(value: string) {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+function lines(value: string) {
+  return value.split('\n').map((entry) => entry.trim()).filter(Boolean)
+}
+
+function AdminProducts() {
+  const { categories, refreshStorefront } = useStore()
+  const [query, setQuery] = useState('')
+  const [items, setItems] = useState<Product[]>(isPreviewMode ? previewProducts : [])
+  const [imageRecords, setImageRecords] = useState<Record<string, ProductImage[]>>({})
+  const [editor, setEditor] = useState<ProductEditor | null>(null)
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const previews = useMemo(() => (editor?.files || []).map((file) => ({ file, url: URL.createObjectURL(file) })), [editor?.files])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLoading(false)
+      return
+    }
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      setError('Supabase is unavailable.')
+      setLoading(false)
+      return
+    }
+    void supabase
+      .from('products')
+      .select('id, slug, name, category_id, price, description, details, sizes, styles, available, featured, new_arrival, popular, created_at, product_images(id, path, sort_order)')
+      .order('created_at', { ascending: false })
+      .then(({ data, error: loadError }) => {
+        if (loadError) {
+          setError(loadError.message)
+          setLoading(false)
+          return
+        }
+        if (!data) {
+          setLoading(false)
+          return
+        }
+        const mappedImages: Record<string, ProductImage[]> = {}
+        const mappedProducts = data.map((row) => {
+          const images = (row.product_images as Array<{ id: string; path: string; sort_order: number }> | null) || []
+          const orderedImages = [...images]
+            .sort((a, b) => a.sort_order - b.sort_order)
+            .map((image) => ({
+              id: image.id,
+              path: image.path,
+              url: supabase.storage.from('product-images').getPublicUrl(image.path).data.publicUrl,
+            }))
+          mappedImages[row.id] = orderedImages
+          return {
+            id: row.id,
+            slug: row.slug,
+            name: row.name,
+            categoryId: row.category_id || '',
+            price: row.price,
+            images: orderedImages.map((image) => image.url),
+            description: row.description || '',
+            details: row.details || [],
+            sizes: row.sizes || [],
+            styles: row.styles || [],
+            available: row.available,
+            featured: row.featured,
+            newArrival: row.new_arrival,
+            popular: row.popular,
+            createdAt: row.created_at,
+          } satisfies Product
+        })
+        setImageRecords(mappedImages)
+        setItems(mappedProducts)
+        setLoading(false)
+      })
+  }, [])
+
+  useEffect(() => () => previews.forEach(({ url }) => URL.revokeObjectURL(url)), [previews])
+
+  const filtered = useMemo(() => items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()) || item.slug.includes(query.toLowerCase())), [items, query])
+
+  function openEditor(product?: Product) {
+    setError('')
+    setEditor(product ? {
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      categoryId: product.categoryId,
+      price: String(product.price),
+      description: product.description,
+      details: product.details.join('\n'),
+      sizes: product.sizes.join('\n'),
+      styles: product.styles.join('\n'),
+      available: product.available,
+      featured: product.featured,
+      newArrival: product.newArrival,
+      popular: product.popular,
+      images: imageRecords[product.id] || product.images.map((url, index) => ({ id: `preview-${index}`, path: '', url })),
+      files: [],
+    } : {
+      name: '',
+      slug: '',
+      categoryId: '',
+      price: '',
+      description: '',
+      details: '',
+      sizes: '',
+      styles: '',
+      available: true,
+      featured: false,
+      newArrival: false,
+      popular: false,
+      images: [],
+      files: [],
+    })
+  }
+
+  async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editor) return
+    const name = editor.name.trim()
+    const slug = slugify(editor.slug || name)
+    const price = Number(editor.price)
+    if (name.length < 2 || !slug) return setError('Enter a product name and valid URL slug.')
+    if (!Number.isSafeInteger(price) || price < 0 || price > 2_147_483_647) return setError('Enter a whole-number price between ₦0 and ₦2,147,483,647.')
+    const invalidFile = editor.files.find((file) => !imageTypes.includes(file.type) || file.size > imageLimit)
+    if (invalidFile) return setError('Every photograph must be JPEG, PNG or WebP and smaller than 8 MB.')
+
+    setBusy(true)
+    setError('')
+    const timestamp = new Date().toISOString()
+    const fields = {
+      name,
+      slug,
+      category_id: editor.categoryId || null,
+      price,
+      description: editor.description.trim(),
+      details: lines(editor.details),
+      sizes: lines(editor.sizes),
+      styles: lines(editor.styles),
+      available: editor.available,
+      featured: editor.featured,
+      new_arrival: editor.newArrival,
+      popular: editor.popular,
+    }
+
+    if (!isSupabaseConfigured) {
+      const id = editor.id || crypto.randomUUID()
+      const localImages = [...editor.images.map((image) => image.url), ...previews.map(({ url }) => url)]
+      const saved: Product = {
+        id, slug, name, categoryId: editor.categoryId, price, images: localImages,
+        description: fields.description, details: fields.details, sizes: fields.sizes, styles: fields.styles,
+        available: editor.available, featured: editor.featured, newArrival: editor.newArrival, popular: editor.popular,
+        createdAt: items.find((item) => item.id === id)?.createdAt || timestamp,
+      }
+      setItems((current) => editor.id ? current.map((item) => item.id === id ? saved : item) : [saved, ...current])
+      setEditor(null)
+      setBusy(false)
+      return
+    }
+
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      setError('Supabase is unavailable.')
+      setBusy(false)
+      return
+    }
+
+    let productId = editor.id
+    if (productId) {
+      const { error: updateError } = await supabase.from('products').update(fields).eq('id', productId)
+      if (updateError) {
+        setError(updateError.message)
+        setBusy(false)
+        return
+      }
+    } else {
+      const { data, error: insertError } = await supabase.from('products').insert(fields).select('id').single()
+      if (insertError || !data) {
+        setError(insertError?.message || 'The product could not be created.')
+        setBusy(false)
+        return
+      }
+      productId = data.id
+    }
+    if (!productId) {
+      setError('The product could not be saved.')
+      setBusy(false)
+      return
+    }
+    const savedProductId = productId
+
+    const uploadedPaths: string[] = []
+    const uploadedImages: ProductImage[] = []
+    for (const [index, file] of editor.files.entries()) {
+      const extension = file.type.split('/')[1] === 'jpeg' ? 'jpg' : file.type.split('/')[1]
+      const path = `products/${savedProductId}/${crypto.randomUUID()}.${extension}`
+      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false })
+      if (uploadError) {
+        if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths)
+        setError(`Product details were saved, but image ${index + 1} could not be uploaded: ${uploadError.message}`)
+        setBusy(false)
+        await refreshStorefront()
+        return
+      }
+      uploadedPaths.push(path)
+      uploadedImages.push({ id: '', path, url: supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl })
+    }
+
+    if (uploadedImages.length) {
+      const { data: insertedImages, error: imageInsertError } = await supabase
+        .from('product_images')
+        .insert(uploadedImages.map((image, index) => ({
+          product_id: savedProductId,
+          path: image.path,
+          alt: name,
+          sort_order: editor.images.length + index,
+        })))
+        .select('id, path')
+      if (imageInsertError) {
+        await supabase.storage.from('product-images').remove(uploadedPaths)
+        setError(`Product details were saved, but image records could not be saved: ${imageInsertError.message}`)
+        setBusy(false)
+        await refreshStorefront()
+        return
+      }
+      for (const [index, image] of uploadedImages.entries()) image.id = insertedImages?.[index]?.id || ''
+    }
+
+    const removedImages = (imageRecords[savedProductId] || []).filter((image) => !editor.images.some((selected) => selected.id === image.id))
+    if (removedImages.length) {
+      const { error: removeRowsError } = await supabase.from('product_images').delete().in('id', removedImages.map((image) => image.id))
+      if (removeRowsError) {
+        setError(`Product details were saved, but removed photographs could not be detached: ${removeRowsError.message}`)
+        setBusy(false)
+        await refreshStorefront()
+        return
+      }
+    }
+
+    const savedImages = [...editor.images, ...uploadedImages]
+    const savedProduct: Product = {
+      id: savedProductId,
+      slug, name, categoryId: editor.categoryId, price,
+      images: savedImages.map((image) => image.url),
+      description: fields.description,
+      details: fields.details,
+      sizes: fields.sizes,
+      styles: fields.styles,
+      available: editor.available,
+      featured: editor.featured,
+      newArrival: editor.newArrival,
+      popular: editor.popular,
+      createdAt: items.find((item) => item.id === savedProductId)?.createdAt || timestamp,
+    }
+    setImageRecords((current) => ({ ...current, [savedProductId]: savedImages }))
+    setItems((current) => editor.id
+      ? current.map((item) => item.id === savedProductId ? savedProduct : item)
+      : [savedProduct, ...current])
+    setEditor(null)
+    setBusy(false)
+    await refreshStorefront()
+  }
+
+  async function deleteProduct(product: Product) {
+    if (!window.confirm(`Delete ${product.name}? This cannot be undone.`)) return
+    if (!isSupabaseConfigured) {
+      setItems((current) => current.filter((item) => item.id !== product.id))
+      return
+    }
+    const supabase = getSupabaseClient()
+    if (!supabase) return setError('Supabase is unavailable.')
+    setError('')
+    const { error: deleteError } = await supabase.from('products').delete().eq('id', product.id)
+    if (deleteError) return setError(deleteError.message)
+    setItems((current) => current.filter((item) => item.id !== product.id))
+    setImageRecords((current) => {
+      const next = { ...current }
+      delete next[product.id]
+      return next
+    })
+    await refreshStorefront()
+  }
+
+  return (
+    <div>
+      <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Catalogue</p><h1 className="display mt-2 text-5xl">Products</h1></div><button type="button" className="btn btn-primary" onClick={() => openEditor()}><Plus size={16} /> Add product</button></header>
+      {error && <p role="alert" className="mt-5 rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-400">{error}</p>}
+      <div className="glass relative mt-6"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" /><input className="field !pl-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products" aria-label="Search products" /></div>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+        {filtered.map((product) => (
+          <article key={product.id} className="glass overflow-hidden p-2">
+            <div className="aspect-[4/5] overflow-hidden rounded-xl"><Photo src={product.images[0] || '/img/hero.png'} alt={product.name} widths={[320]} sizes="25vw" ratio={4 / 5} position="top" /></div>
+            <div className="p-2"><p className="truncate font-bold">{product.name}</p><p className="mt-1 text-sm text-muted">{formatNaira(product.price)}</p><p className={`mt-1 text-xs ${product.available ? 'text-emerald-400' : 'text-rose-400'}`}>{product.available ? 'Available' : 'Unavailable'}{product.featured ? ' · Featured' : ''}</p><div className="mt-3 flex justify-end"><button type="button" className="icon-btn !h-9 !w-9" aria-label={`Edit ${product.name}`} onClick={() => openEditor(product)}><Pencil size={15} /></button><button type="button" className="icon-btn !h-9 !w-9 text-rose-400" aria-label={`Delete ${product.name}`} onClick={() => deleteProduct(product)}><Trash2 size={15} /></button></div></div>
+          </article>
+        ))}
+        {loading && <p role="status" className="col-span-full py-10 text-center text-sm text-muted">Loading products…</p>}
+        {!loading && !filtered.length && <p className="col-span-full py-10 text-center text-sm text-muted">No products match your search.</p>}
+      </div>
+
+      {editor && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#04122a]/70 p-3 backdrop-blur-sm sm:items-center sm:p-6">
+          <section role="dialog" aria-modal="true" aria-labelledby="product-editor-title" className="glass glass-strong max-h-[94dvh] w-full max-w-4xl overflow-y-auto p-5 sm:p-7">
+            <header className="mb-5 flex items-center justify-between"><div><p className="eyebrow">Store catalogue</p><h2 id="product-editor-title" className="display mt-1 text-3xl">{editor.id ? 'Edit product' : 'New product'}</h2></div><button type="button" className="icon-btn" onClick={() => setEditor(null)} aria-label="Close editor"><X size={18} /></button></header>
+            <form onSubmit={saveProduct} className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block"><span className="label">Product name</span><input className="field" value={editor.name} onChange={(event) => setEditor({ ...editor, name: event.target.value, slug: slugify(event.target.value) })} required maxLength={160} /></label>
+                <label className="block"><span className="label">URL slug</span><input className="field" value={editor.slug} onChange={(event) => setEditor({ ...editor, slug: event.target.value })} required maxLength={180} /></label>
+                <label className="block"><span className="label">Price (NGN)</span><input className="field" type="number" min={0} step={1} value={editor.price} onChange={(event) => setEditor({ ...editor, price: event.target.value })} required /></label>
+                <label className="block"><span className="label">Category</span><select className="field" value={editor.categoryId} onChange={(event) => setEditor({ ...editor, categoryId: event.target.value })}><option value="">Uncategorised</option>{categories.map((category: Category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+                <label className="block sm:col-span-2"><span className="label">Description</span><textarea className="field min-h-24 resize-y" value={editor.description} onChange={(event) => setEditor({ ...editor, description: event.target.value })} maxLength={4000} /></label>
+                <label className="block"><span className="label">Product details</span><textarea className="field min-h-28 resize-y" value={editor.details} onChange={(event) => setEditor({ ...editor, details: event.target.value })} placeholder="One detail per line" /></label>
+                <div className="grid gap-4">
+                  <label className="block"><span className="label">Sizes</span><textarea className="field min-h-12 resize-y" value={editor.sizes} onChange={(event) => setEditor({ ...editor, sizes: event.target.value })} placeholder="One size per line" /></label>
+                  <label className="block"><span className="label">Styles</span><textarea className="field min-h-12 resize-y" value={editor.styles} onChange={(event) => setEditor({ ...editor, styles: event.target.value })} placeholder="One style per line" /></label>
+                </div>
+              </div>
+
+              <fieldset className="flex flex-wrap gap-4 border-t border-line pt-4">
+                <legend className="label">Storefront status</legend>
+                {([
+                  ['available', 'Available to order'],
+                  ['featured', 'Featured'],
+                  ['newArrival', 'New arrival'],
+                  ['popular', 'Popular'],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor[field]} onChange={(event) => setEditor({ ...editor, [field]: event.target.checked })} className="accent-[var(--accent)]" />{label}</label>
+                ))}
+              </fieldset>
+
+              <div>
+                <span className="label">Product photographs</span>
+                <label className="glass mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink"><ImagePlus size={17} /> Add photographs<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => {
+                  const selected = Array.from(event.target.files || [])
+                  setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
+                  event.target.value = ''
+                }} /></label>
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {editor.images.map((image) => (
+                    <div key={image.id} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={image.url} alt="Product photograph" widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label="Remove photograph" onClick={() => setEditor({ ...editor, images: editor.images.filter((entry) => entry.id !== image.id) })}><X size={14} /></button></div>
+                  ))}
+                  {previews.map(({ file, url }, index) => (
+                    <div key={`${file.name}-${index}`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={url} alt={`New photograph preview ${index + 1}`} widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label={`Remove new photograph ${index + 1}`} onClick={() => setEditor({ ...editor, files: editor.files.filter((_, fileIndex) => fileIndex !== index) })}><X size={14} /></button></div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB each. Removed images are detached from this product but retained in storage.</p>
+              </div>
+              {error && <p role="alert" className="rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-400">{error}</p>}
+              <div className="flex justify-end gap-2 border-t border-line pt-4"><button type="button" className="btn btn-glass" onClick={() => setEditor(null)} disabled={busy}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button></div>
+            </form>
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
