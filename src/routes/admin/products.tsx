@@ -55,6 +55,56 @@ function readSavedProductDraft(): ProductEditor | null {
   }
 }
 
+const PRODUCT_FILES_DB = 'ayos-wears-admin-files'
+const PRODUCT_FILES_STORE = 'drafts'
+const PRODUCT_FILES_KEY = 'selected-product-files'
+
+function openProductFilesDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(PRODUCT_FILES_DB, 1)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains(PRODUCT_FILES_STORE)) db.createObjectStore(PRODUCT_FILES_STORE)
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error || new Error('Could not open local image storage.'))
+  })
+}
+
+async function saveProductFiles(files: File[]) {
+  const db = await openProductFilesDb()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(PRODUCT_FILES_STORE, 'readwrite')
+    transaction.objectStore(PRODUCT_FILES_STORE).put(files, PRODUCT_FILES_KEY)
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error || new Error('Could not preserve selected photographs.'))
+    transaction.onabort = () => reject(transaction.error || new Error('Saving selected photographs was interrupted.'))
+  })
+  db.close()
+}
+
+async function loadProductFiles(): Promise<File[]> {
+  const db = await openProductFilesDb()
+  const files = await new Promise<File[]>((resolve, reject) => {
+    const request = db.transaction(PRODUCT_FILES_STORE, 'readonly').objectStore(PRODUCT_FILES_STORE).get(PRODUCT_FILES_KEY)
+    request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result as File[] : [])
+    request.onerror = () => reject(request.error || new Error('Could not restore selected photographs.'))
+  })
+  db.close()
+  return files
+}
+
+async function clearProductFiles() {
+  const db = await openProductFilesDb()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(PRODUCT_FILES_STORE, 'readwrite')
+    transaction.objectStore(PRODUCT_FILES_STORE).delete(PRODUCT_FILES_KEY)
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error || new Error('Could not clear saved photographs.'))
+  })
+  db.close()
+}
+
 function slugify(value: string) {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
@@ -80,6 +130,27 @@ function AdminProducts() {
     previewUrlsRef.current.clear()
   }, [])
   const productImageInputRef = useRef<HTMLInputElement>(null)
+
+  // Android may suspend or recreate the page while its system file picker is open.
+  // Keep the actual File objects in IndexedDB so the editor can restore them.
+  useEffect(() => {
+    let active = true
+    void loadProductFiles().then((files) => {
+      if (!active || !files.length) return
+      const restored = files.filter((file) => file instanceof Blob && file.size > 0)
+      if (!restored.length) return
+      setEditor((current) => current ? { ...current, files: restored } : current)
+      const restoredPreviews = restored.map((file) => {
+        const url = URL.createObjectURL(file)
+        previewUrlsRef.current.add(url)
+        return { file, url }
+      })
+      setPreviews(restoredPreviews)
+    }).catch(() => {
+      // The editor remains usable if IndexedDB is unavailable.
+    })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -156,6 +227,7 @@ function AdminProducts() {
     previewUrlsRef.current.clear()
     setPreviews([])
     setEditor(null)
+    void clearProductFiles().catch(() => {})
     try { sessionStorage.removeItem(PRODUCT_DRAFT_KEY) } catch { /* storage may be disabled */ }
   }
 
@@ -459,7 +531,12 @@ function AdminProducts() {
                         return { file, url }
                       })
                       setPreviews((current) => [...current, ...nextPreviews])
-                      setEditor((current) => current ? { ...current, files: [...current.files, ...additions] } : current)
+                      setEditor((current) => {
+                        if (!current) return current
+                        const nextFiles = [...current.files, ...additions]
+                        void saveProductFiles(nextFiles).catch(() => setError('The preview is ready, but this phone could not preserve the selected file. Keep this page open until you save the product.'))
+                        return { ...current, files: nextFiles }
+                      })
                     }
                   }} />
                   <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' image file(s) attached to this product.' : 'Choose JPEG, PNG or WebP images from your phone. The app will confirm each attached file here.'}</p>
@@ -477,7 +554,12 @@ function AdminProducts() {
                         previewUrlsRef.current.delete(removed.url)
                       }
                       setPreviews((current) => current.filter((_, fileIndex) => fileIndex !== index))
-                      setEditor((current) => current ? { ...current, files: current.files.filter((_, fileIndex) => fileIndex !== index) } : current)
+                      setEditor((current) => {
+                        if (!current) return current
+                        const nextFiles = current.files.filter((_, fileIndex) => fileIndex !== index)
+                        void saveProductFiles(nextFiles).catch(() => setError('Could not update the locally saved image selection.'))
+                        return { ...current, files: nextFiles }
+                      })
                     }}><X size={14} /></button></div>
                   ))}
                 </div>
