@@ -80,7 +80,7 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
 
   function handleAddToCart() {
     if (!customer) {
-      void navigate({ to: '/login', search: { redirect: `/shop/product/${product.slug}` } as never })
+      void navigate({ to: '/login' })
       return
     }
     addToCart(product.id, {
