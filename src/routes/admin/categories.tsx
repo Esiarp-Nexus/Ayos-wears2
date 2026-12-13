@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react'
 import type { Category, Collection } from '@/data/fixtures'
 import { Photo } from '@/components/Photo'
@@ -42,7 +42,6 @@ function AdminCategories() {
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
   const imagePreview = useMemo(() => editor?.imageFile ? URL.createObjectURL(editor.imageFile) : '', [editor?.imageFile])
-  const categoryImageInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -235,15 +234,17 @@ function AdminCategories() {
               </div>
               <div>
                 <span className="label">Category photograph</span>
-                <button type="button" className="glass mt-1 flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink" onClick={() => categoryImageInputRef.current?.click()} disabled={busy}><ImagePlus size={17} /> Choose image</button>
-                <input ref={categoryImageInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" className="sr-only" aria-label="Choose category photograph" onChange={(event) => {
-                  const selected = event.currentTarget.files?.[0]
-                  if (selected) {
-                    setError('')
-                    setEditor((current) => current ? { ...current, imageFile: selected } : current)
-                  }
-                  event.currentTarget.value = ''
-                }} />
+                <div className="relative mt-1">
+                  <div className="glass flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted"><ImagePlus size={17} /> Tap here to choose category image</div>
+                  <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp" disabled={busy} className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="Tap to choose category photograph" onChange={(event) => {
+                    const selected = event.currentTarget.files?.[0]
+                    if (selected) {
+                      setError('')
+                      setEditor((current) => current ? { ...current, imageFile: selected } : current)
+                    }
+                    event.currentTarget.value = ''
+                  }} />
+                </div>
                 <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line bg-black/10">{imagePreview ? <img src={imagePreview} alt="Selected category photograph preview" className="h-full w-full object-cover" /> : <Photo src={editor.image} alt="Current category image" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" />}</div>
                 {editor.imageFile && <p className="mt-2 text-xs text-muted">Selected: {editor.imageFile.name}</p>}
                 <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB. Replacing an image leaves existing stored files untouched.</p>
