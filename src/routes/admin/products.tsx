@@ -420,15 +420,42 @@ function AdminProducts() {
                 <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
                   <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select product photographs</label>
                   <input ref={productImageInputRef} type="file" accept="image/*" multiple disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select product photographs from your device" onChange={(event) => {
-                    const input = event.currentTarget
-                    const selected = Array.from(input.files || [])
-                    if (selected.length) {
-                      setError('')
-                      setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
+                    const selected = Array.from(event.currentTarget.files || [])
+                    if (!selected.length) {
+                      setError('Your phone returned no image to the page. Reopen the picker and choose an image file, not a folder or cloud shortcut.')
+                      return
                     }
-                    // Keep the selected filename visible in the native file control.
+                    setError('')
+                    setEditor((current) => {
+                      if (!current) return current
+                      const existing = new Set(current.files.map((file) => `${file.name}:${file.size}:${file.lastModified}`))
+                      const additions = selected.filter((file) => {
+                        const key = `${file.name}:${file.size}:${file.lastModified}`
+                        if (existing.has(key)) return false
+                        existing.add(key)
+                        return true
+                      })
+                      return additions.length ? { ...current, files: [...current.files, ...additions] } : current
+                    })
+                  }}
+                  onInput={(event) => {
+                    const selected = Array.from((event.currentTarget as HTMLInputElement).files || [])
+                    if (!selected.length) return
+                    setError('')
+                    setEditor((current) => {
+                      if (!current) return current
+                      const existing = new Set(current.files.map((file) => `${file.name}:${file.size}:${file.lastModified}`))
+                      const additions = selected.filter((file) => {
+                        const key = `${file.name}:${file.size}:${file.lastModified}`
+                        if (existing.has(key)) return false
+                        existing.add(key)
+                        return true
+                      })
+                      return additions.length ? { ...current, files: [...current.files, ...additions] } : current
+                    })
                   }} />
-                  <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' photograph(s) selected — previews appear below.' : 'Choose images from your phone. Selected previews will appear below before you save.'}</p>
+                  <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' photograph(s) received by the app:' : 'Choose images from your phone. The app will list each file it receives here.'}</p>
+                  {editor.files.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink">{editor.files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`} className="truncate">✓ {file.name}</li>)}</ul>}
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {editor.images.map((image) => (
