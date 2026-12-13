@@ -36,17 +36,24 @@ export const Route = createFileRoute('/')({
 function Entry() {
   return (
     <main className="relative flex min-h-dvh flex-col overflow-hidden">
-      {/* Brand photograph */}
-      <div className="absolute inset-0 -z-10" aria-hidden="true">
+      {/* Full-bleed fashion imagery behind the login choices */}
+      <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
         <img
-          src={img('/img/hero.png', { w: 1600, q: 80 })}
-          srcSet={srcSet('/img/hero.png', [800, 1200, 1600, 2000], { q: 80 })}
+          src={img('/img/hero.png', { w: 1800, q: 84 })}
+          srcSet={srcSet('/img/hero.png', [800, 1200, 1600, 2000], { q: 84 })}
           sizes="100vw"
           alt=""
           fetchPriority="high"
-          className="h-full w-full object-cover object-[76%_center] opacity-90 dark:opacity-80"
+          className="absolute inset-0 h-full w-full object-cover object-[72%_center] opacity-95"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg)] via-[color-mix(in_srgb,var(--bg)_55%,transparent)] to-[color-mix(in_srgb,var(--bg)_35%,transparent)] md:bg-gradient-to-r md:from-[var(--bg)] md:via-[color-mix(in_srgb,var(--bg)_70%,transparent)] md:to-transparent" />
+        <div className="absolute inset-y-0 right-0 hidden w-[48%] grid-cols-2 gap-2 p-5 opacity-45 lg:grid">
+          <img src={img('/img/agbada-white.png', { w: 700, q: 78 })} alt="" className="h-full w-full rounded-3xl object-cover" />
+          <div className="grid min-h-0 grid-rows-2 gap-2">
+            <img src={img('/img/senator-navy.png', { w: 600, q: 78 })} alt="" className="h-full min-h-0 w-full rounded-3xl object-cover" />
+            <img src={img('/img/women-agbada.png', { w: 600, q: 78 })} alt="" className="h-full min-h-0 w-full rounded-3xl object-cover" />
+          </div>
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg)] via-[color-mix(in_srgb,var(--bg)_65%,transparent)] to-[color-mix(in_srgb,var(--bg)_45%,transparent)] md:bg-gradient-to-r md:from-[var(--bg)] md:via-[color-mix(in_srgb,var(--bg)_82%,transparent)] md:to-[color-mix(in_srgb,var(--bg)_18%,transparent)]" />
       </div>
 
       <header className="flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-8">
