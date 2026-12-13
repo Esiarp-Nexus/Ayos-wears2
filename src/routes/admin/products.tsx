@@ -72,7 +72,12 @@ function AdminProducts() {
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const previews = useMemo(() => (editor?.files || []).map((file) => ({ file, url: URL.createObjectURL(file) })), [editor?.files])
+  const [previews, setPreviews] = useState<Array<{ file: File; url: string }>>([])
+  useEffect(() => {
+    const next = (editor?.files || []).map((file) => ({ file, url: URL.createObjectURL(file) }))
+    setPreviews(next)
+    return () => next.forEach(({ url }) => URL.revokeObjectURL(url))
+  }, [editor?.files])
   const productImageInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -150,7 +155,6 @@ function AdminProducts() {
     try { sessionStorage.removeItem(PRODUCT_DRAFT_KEY) } catch { /* storage may be disabled */ }
   }
 
-  useEffect(() => () => previews.forEach(({ url }) => URL.revokeObjectURL(url)), [previews])
 
   const filtered = useMemo(() => items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()) || item.slug.includes(query.toLowerCase())), [items, query])
 
