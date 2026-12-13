@@ -30,6 +30,64 @@ function getImageMime(file: File) {
   return mimeByExtension[file.name.split('.').pop()?.toLowerCase() || ''] || ''
 }
 
+
+const CATEGORY_DRAFT_KEY = 'ayos-wears-admin-category-draft-v1'
+const CATEGORY_FILES_DB = 'ayos-wears-admin-files'
+const CATEGORY_FILES_STORE = 'drafts'
+const CATEGORY_FILES_KEY = 'selected-category-file'
+
+function readSavedCategoryDraft(): CategoryEditor | null {
+  try {
+    const saved = sessionStorage.getItem(CATEGORY_DRAFT_KEY)
+    return saved ? JSON.parse(saved) as CategoryEditor : null
+  } catch { return null }
+}
+
+function openCategoryFilesDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(CATEGORY_FILES_DB, 1)
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(CATEGORY_FILES_STORE)) request.result.createObjectStore(CATEGORY_FILES_STORE)
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error || new Error('Could not open local image storage.'))
+  })
+}
+
+async function saveCategoryFile(file: File) {
+  const db = await openCategoryFilesDb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(CATEGORY_FILES_STORE, 'readwrite')
+    tx.objectStore(CATEGORY_FILES_STORE).put(file, CATEGORY_FILES_KEY)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error('Could not preserve selected category photo.'))
+    tx.onabort = () => reject(tx.error || new Error('Saving selected category photo was interrupted.'))
+  })
+  db.close()
+}
+
+async function loadCategoryFile(): Promise<File | null> {
+  const db = await openCategoryFilesDb()
+  const file = await new Promise<File | null>((resolve, reject) => {
+    const request = db.transaction(CATEGORY_FILES_STORE, 'readonly').objectStore(CATEGORY_FILES_STORE).get(CATEGORY_FILES_KEY)
+    request.onsuccess = () => resolve(request.result instanceof Blob ? request.result as File : null)
+    request.onerror = () => reject(request.error || new Error('Could not restore selected category photo.'))
+  })
+  db.close()
+  return file
+}
+
+async function clearCategoryFile() {
+  const db = await openCategoryFilesDb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(CATEGORY_FILES_STORE, 'readwrite')
+    tx.objectStore(CATEGORY_FILES_STORE).delete(CATEGORY_FILES_KEY)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error('Could not clear saved category photo.'))
+  })
+  db.close()
+}
+
 function slugify(value: string) {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
@@ -37,7 +95,7 @@ function slugify(value: string) {
 function AdminCategories() {
   const { categories: storefrontCategories, refreshStorefront } = useStore()
   const [items, setItems] = useState<Category[]>(isPreviewMode ? storefrontCategories : [])
-  const [editor, setEditor] = useState<CategoryEditor | null>(null)
+  const [editor, setEditor] = useState<CategoryEditor | null>(() => typeof window === 'undefined' ? null : readSavedCategoryDraft())
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
@@ -54,10 +112,35 @@ function AdminCategories() {
     imagePreviewUrlRef.current = url
     setImagePreview(url)
     setEditor((current) => current ? { ...current, imageFile: file } : current)
+    void saveCategoryFile(file).catch(() => setError('The photo preview is ready, but this phone could not preserve the selected file. Keep this page open until the category is saved.'))
   }
   useEffect(() => () => {
     if (imagePreviewUrlRef.current) URL.revokeObjectURL(imagePreviewUrlRef.current)
   }, [])
+
+  // Preserve the actual selected File outside React state, matching product uploads.
+  // Android can suspend/recreate this page while its system file picker is open.
+  useEffect(() => {
+    if (!editor) return
+    let active = true
+    void loadCategoryFile().then((file) => {
+      if (!active || !file || file.size <= 0) return
+      setEditor((current) => current ? { ...current, imageFile: file } : current)
+      if (imagePreviewUrlRef.current) URL.revokeObjectURL(imagePreviewUrlRef.current)
+      const url = URL.createObjectURL(file)
+      imagePreviewUrlRef.current = url
+      setImagePreview(url)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!editor) return
+    try {
+      const { imageFile: _imageFile, ...draft } = editor
+      sessionStorage.setItem(CATEGORY_DRAFT_KEY, JSON.stringify(draft))
+    } catch { /* Keep editor usable if browser storage is unavailable. */ }
+  }, [editor])
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -93,6 +176,13 @@ function AdminCategories() {
   }, [])
 
 
+  function closeEditor() {
+    clearImagePreview()
+    setEditor(null)
+    void clearCategoryFile().catch(() => {})
+    try { sessionStorage.removeItem(CATEGORY_DRAFT_KEY) } catch { /* storage may be disabled */ }
+  }
+
   function openEditor(category?: Category) {
     clearImagePreview()
     setError('')
@@ -121,8 +211,7 @@ function AdminCategories() {
       const localImage = editor.imageFile ? URL.createObjectURL(editor.imageFile) : editor.image
       const saved: Category = { id: editor.id || crypto.randomUUID(), name, slug, collection: editor.collection, blurb: editor.blurb.trim(), image: localImage }
       setItems((current) => editor.id ? current.map((item) => item.id === editor.id ? saved : item) : [...current, saved])
-      setEditor(null)
-      clearImagePreview()
+      closeEditor()
       setBusy(false)
       return
     }
@@ -194,8 +283,7 @@ function AdminCategories() {
 
     const saved: Category = { id: savedCategoryId, ...fields, image }
     setItems((current) => editor.id ? current.map((item) => item.id === savedCategoryId ? saved : item) : [...current, saved])
-    setEditor(null)
-    clearImagePreview()
+    closeEditor()
     setBusy(false)
     await refreshStorefront()
   }
@@ -240,7 +328,7 @@ function AdminCategories() {
       {editor && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#04122a]/70 p-3 backdrop-blur-sm sm:items-center sm:p-6">
           <section role="dialog" aria-modal="true" aria-labelledby="category-editor-title" className="glass glass-strong max-h-[92dvh] w-full max-w-2xl overflow-y-auto p-5 sm:p-7">
-            <header className="mb-5 flex items-center justify-between"><div><p className="eyebrow">Storefront category</p><h2 id="category-editor-title" className="display mt-1 text-3xl">{editor.id ? 'Edit category' : 'New category'}</h2></div><button type="button" className="icon-btn" onClick={() => setEditor(null)} aria-label="Close editor"><X size={18} /></button></header>
+            <header className="mb-5 flex items-center justify-between"><div><p className="eyebrow">Storefront category</p><h2 id="category-editor-title" className="display mt-1 text-3xl">{editor.id ? 'Edit category' : 'New category'}</h2></div><button type="button" className="icon-btn" onClick={closeEditor} aria-label="Close editor"><X size={18} /></button></header>
             <form onSubmit={saveCategory} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block"><span className="label">Category name</span><input className="field" value={editor.name} onChange={(event) => setEditor({ ...editor, name: event.target.value })} required maxLength={100} /></label>
@@ -272,7 +360,7 @@ function AdminCategories() {
                 <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB. Replacing an image leaves existing stored files untouched.</p>
               </div>
               {error && <p role="alert" className="rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-400">{error}</p>}
-              <div className="flex justify-end gap-2"><button type="button" className="btn btn-glass" onClick={() => setEditor(null)} disabled={busy}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save category'}</button></div>
+              <div className="flex justify-end gap-2"><button type="button" className="btn btn-glass" onClick={closeEditor} disabled={busy}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save category'}</button></div>
             </form>
           </section>
         </div>
