@@ -243,7 +243,7 @@ function AdminCategories() {
                       setError('')
                       setEditor((current) => current ? { ...current, imageFile: selected } : current)
                     }
-                    input.value = ''
+                    // Keep the selected filename visible in the native file control.
                   }} />
                   <p className="mt-2 text-xs text-muted">{editor.imageFile ? "1 photograph selected — preview shown below." : "Choose an image from your phone. Its preview will appear before saving."}</p>
                 </div>
