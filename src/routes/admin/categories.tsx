@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react'
 import type { Category, Collection } from '@/data/fixtures'
 import { Photo } from '@/components/Photo'
@@ -22,6 +22,14 @@ type CategoryEditor = {
   imageFile?: File
 }
 
+const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
+const mimeByExtension: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+
+function getImageMime(file: File) {
+  if (imageTypes.includes(file.type)) return file.type
+  return mimeByExtension[file.name.split('.').pop()?.toLowerCase() || ''] || ''
+}
+
 function slugify(value: string) {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
@@ -34,6 +42,7 @@ function AdminCategories() {
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
   const imagePreview = useMemo(() => editor?.imageFile ? URL.createObjectURL(editor.imageFile) : '', [editor?.imageFile])
+  const categoryImageInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -88,7 +97,7 @@ function AdminCategories() {
       setError('Enter a category name and a valid URL slug.')
       return
     }
-    if (editor.imageFile && (!['image/jpeg', 'image/png', 'image/webp'].includes(editor.imageFile.type) || editor.imageFile.size > 8 * 1024 * 1024)) {
+    if (editor.imageFile && (!getImageMime(editor.imageFile) || editor.imageFile.size > 8 * 1024 * 1024)) {
       setError('Choose a JPEG, PNG or WebP image smaller than 8 MB.')
       return
     }
@@ -138,14 +147,22 @@ function AdminCategories() {
 
     let image = editor.image
     if (editor.imageFile) {
-      const extension = editor.imageFile.type.split('/')[1] === 'jpeg' ? 'jpg' : editor.imageFile.type.split('/')[1]
+      const mimeType = getImageMime(editor.imageFile)
+      const extension = mimeType.split('/')[1] === 'jpeg' ? 'jpg' : mimeType.split('/')[1]
       const path = `categories/${savedCategoryId}/${crypto.randomUUID()}.${extension}`
-      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, editor.imageFile, {
-        contentType: editor.imageFile.type,
-        upsert: false,
-      })
-      if (uploadError) {
-        setError(`Category saved, but its image could not be uploaded: ${uploadError.message}`)
+      let uploadErrorMessage = ''
+      try {
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(path, editor.imageFile, {
+          contentType: mimeType,
+          cacheControl: '3600',
+          upsert: false,
+        })
+        uploadErrorMessage = uploadError?.message || ''
+      } catch (uploadFailure) {
+        uploadErrorMessage = uploadFailure instanceof Error ? uploadFailure.message : 'A network error interrupted the upload.'
+      }
+      if (uploadErrorMessage) {
+        setError(`Category details were saved, but the selected photograph failed to upload: ${uploadErrorMessage}. Your selected image is still in this editor; check your connection and try Save category again.`)
         setBusy(false)
         await refreshStorefront()
         return
@@ -217,8 +234,17 @@ function AdminCategories() {
               </div>
               <div>
                 <span className="label">Category photograph</span>
-                <label className="glass mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink"><ImagePlus size={17} /> Choose image<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setEditor({ ...editor, imageFile: event.target.files?.[0] })} /></label>
-                <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line"><Photo src={imagePreview || editor.image} alt="Category image preview" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" /></div>
+                <button type="button" className="glass mt-1 flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink" onClick={() => categoryImageInputRef.current?.click()} disabled={busy}><ImagePlus size={17} /> Choose image</button>
+                <input ref={categoryImageInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" className="sr-only" aria-label="Choose category photograph" onChange={(event) => {
+                  const selected = event.currentTarget.files?.[0]
+                  if (selected) {
+                    setError('')
+                    setEditor((current) => current ? { ...current, imageFile: selected } : current)
+                  }
+                  event.currentTarget.value = ''
+                }} />
+                <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line bg-black/10">{imagePreview ? <img src={imagePreview} alt="Selected category photograph preview" className="h-full w-full object-cover" /> : <Photo src={editor.image} alt="Current category image" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" />}</div>
+                {editor.imageFile && <p className="mt-2 text-xs text-muted">Selected: {editor.imageFile.name}</p>}
                 <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB. Replacing an image leaves existing stored files untouched.</p>
               </div>
               {error && <p role="alert" className="rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-400">{error}</p>}
