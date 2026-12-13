@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react'
 import type { Category, Collection } from '@/data/fixtures'
 import { Photo } from '@/components/Photo'
@@ -42,15 +42,22 @@ function AdminCategories() {
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
   const [imagePreview, setImagePreview] = useState('')
-  useEffect(() => {
-    if (!editor?.imageFile) {
-      setImagePreview('')
-      return
-    }
-    const url = URL.createObjectURL(editor.imageFile)
+  const imagePreviewUrlRef = useRef<string | null>(null)
+  function clearImagePreview() {
+    if (imagePreviewUrlRef.current) URL.revokeObjectURL(imagePreviewUrlRef.current)
+    imagePreviewUrlRef.current = null
+    setImagePreview('')
+  }
+  function setSelectedCategoryImage(file: File) {
+    if (imagePreviewUrlRef.current) URL.revokeObjectURL(imagePreviewUrlRef.current)
+    const url = URL.createObjectURL(file)
+    imagePreviewUrlRef.current = url
     setImagePreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [editor?.imageFile])
+    setEditor((current) => current ? { ...current, imageFile: file } : current)
+  }
+  useEffect(() => () => {
+    if (imagePreviewUrlRef.current) URL.revokeObjectURL(imagePreviewUrlRef.current)
+  }, [])
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -78,7 +85,7 @@ function AdminCategories() {
           slug: row.slug,
           name: row.name,
           collection: row.collection as Collection,
-          image: row.image || '/img/hero.png',
+          image: row.image || '',
           blurb: row.blurb || '',
         })))
         setLoading(false)
@@ -87,10 +94,11 @@ function AdminCategories() {
 
 
   function openEditor(category?: Category) {
+    clearImagePreview()
     setError('')
     setEditor(category
       ? { id: category.id, name: category.name, slug: category.slug, collection: category.collection, blurb: category.blurb, image: category.image }
-      : { name: '', slug: '', collection: 'men', blurb: '', image: '/img/hero.png' })
+      : { name: '', slug: '', collection: 'men', blurb: '', image: '' })
   }
 
   async function saveCategory(event: React.FormEvent<HTMLFormElement>) {
@@ -114,6 +122,7 @@ function AdminCategories() {
       const saved: Category = { id: editor.id || crypto.randomUUID(), name, slug, collection: editor.collection, blurb: editor.blurb.trim(), image: localImage }
       setItems((current) => editor.id ? current.map((item) => item.id === editor.id ? saved : item) : [...current, saved])
       setEditor(null)
+      clearImagePreview()
       setBusy(false)
       return
     }
@@ -186,6 +195,7 @@ function AdminCategories() {
     const saved: Category = { id: savedCategoryId, ...fields, image }
     setItems((current) => editor.id ? current.map((item) => item.id === savedCategoryId ? saved : item) : [...current, saved])
     setEditor(null)
+    clearImagePreview()
     setBusy(false)
     await refreshStorefront()
   }
@@ -216,7 +226,7 @@ function AdminCategories() {
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((category) => (
           <article key={category.id} className="glass overflow-hidden">
-            <div className="aspect-[16/9] overflow-hidden"><Photo src={category.image} alt={`${category.name} collection`} widths={[480]} sizes="(min-width: 1024px) 33vw, 100vw" ratio={16 / 9} position="top" /></div>
+            <div className="aspect-[16/9] overflow-hidden bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]">{category.image ? <Photo src={category.image} alt={`${category.name} collection`} widths={[480]} sizes="(min-width: 1024px) 33vw, 100vw" ratio={16 / 9} position="top" /> : <div className="grid h-full place-items-center p-4 text-center text-xs text-muted">No category photo uploaded</div>}</div>
             <div className="flex items-start justify-between gap-3 p-4">
               <div className="min-w-0"><p className="font-bold">{category.name}</p><p className="mt-1 text-xs text-muted">{category.collection} · {category.slug}</p><p className="mt-2 text-sm text-muted">{category.blurb || 'No description'}</p></div>
               <div className="flex shrink-0"><button type="button" className="icon-btn !h-9 !w-9" aria-label={`Edit ${category.name}`} onClick={() => openEditor(category)}><Pencil size={15} /></button><button type="button" className="icon-btn !h-9 !w-9 text-rose-400" aria-label={`Delete ${category.name}`} onClick={() => remove(category)}><Trash2 size={15} /></button></div>
@@ -242,32 +252,22 @@ function AdminCategories() {
                 <span className="label">Category photograph</span>
                 <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
                   <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select category photograph</label>
-                  <input type="file" accept="image/*" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select category photograph from your device" onChange={(event) => {
+                  <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select category photograph from your device" onChange={(event) => {
                     const selected = event.currentTarget.files?.[0]
                     if (!selected) {
-                      setError('Your phone returned no image to the page. Reopen the picker and choose an image file, not a folder or cloud shortcut.')
+                      setError('Your phone returned no image to the page. Reopen the picker and choose an image file.')
+                      return
+                    }
+                    if (!getImageMime(selected) || selected.size > 8 * 1024 * 1024) {
+                      setError('Choose a JPEG, PNG or WebP image smaller than 8 MB.')
                       return
                     }
                     setError('')
-                    setEditor((current) => current ? (
-                      current.imageFile && current.imageFile.name === selected.name && current.imageFile.size === selected.size && current.imageFile.lastModified === selected.lastModified
-                        ? current
-                        : { ...current, imageFile: selected }
-                    ) : current)
-                  }}
-                  onInput={(event) => {
-                    const selected = (event.currentTarget as HTMLInputElement).files?.[0]
-                    if (!selected) return
-                    setError('')
-                    setEditor((current) => current ? (
-                      current.imageFile && current.imageFile.name === selected.name && current.imageFile.size === selected.size && current.imageFile.lastModified === selected.lastModified
-                        ? current
-                        : { ...current, imageFile: selected }
-                    ) : current)
+                    setSelectedCategoryImage(selected)
                   }} />
                   <p className="mt-2 text-xs text-muted">{editor.imageFile ? "The app received: " + editor.imageFile.name : "Choose an image from your phone. The app will confirm the filename here when it receives it."}</p>
                 </div>
-                <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line bg-black/10">{imagePreview ? <img src={imagePreview} alt="Selected category photograph preview" className="h-full w-full object-cover" /> : <Photo src={editor.image} alt="Current category image" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" />}</div>
+                <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line bg-black/10">{imagePreview ? <img src={imagePreview} alt="Selected category photograph preview" className="h-full w-full object-cover" /> : editor.image ? <Photo src={editor.image} alt="Current category image" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" /> : <div className="grid h-full place-items-center text-sm text-muted">No category photo selected</div>}</div>
                 {editor.imageFile && <p className="mt-2 text-xs text-muted">Selected: {editor.imageFile.name}</p>}
                 <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB. Replacing an image leaves existing stored files untouched.</p>
               </div>
