@@ -56,7 +56,7 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
   const [style, setStyle] = useState(product.styles[0] ?? '')
   const [quantity, setQuantity] = useState(1)
   const saved = wishlist.includes(product.id)
-  const images = product.images.length ? product.images : ['/img/hero.png']
+  const images = product.images
 
   function changeImage(direction: -1 | 1) {
     setImageIndex((current) => (current + direction + images.length) % images.length)
@@ -101,17 +101,23 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
         <section aria-label="Product images" className="min-w-0">
           <div className="glass relative overflow-hidden !rounded-[1.75rem] p-2 sm:p-3">
             <div className="relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]">
-              <Photo
-                key={images[imageIndex]}
-                src={images[imageIndex]}
-                alt={`${product.name}, view ${imageIndex + 1}`}
-                widths={[640, 960, 1280]}
-                sizes="(min-width: 1024px) 55vw, 100vw"
-                ratio={4 / 5}
-                position="top"
-                priority
-                className="animate-fade"
-              />
+              {images.length > 0 ? (
+                <Photo
+                  key={images[imageIndex]}
+                  src={images[imageIndex]}
+                  alt={`${product.name}, view ${imageIndex + 1}`}
+                  widths={[640, 960, 1280]}
+                  sizes="(min-width: 1024px) 55vw, 100vw"
+                  ratio={4 / 5}
+                  position="top"
+                  priority
+                  className="animate-fade"
+                />
+              ) : (
+                <div className="grid h-full place-items-center p-8 text-center text-sm text-muted">
+                  Product photograph not uploaded yet.
+                </div>
+              )}
               {images.length > 1 && (
                 <>
                   <button
@@ -132,9 +138,11 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
                   </button>
                 </>
               )}
-              <span className="glass absolute bottom-4 left-4 !rounded-full px-3 py-1.5 text-xs font-semibold">
-                {imageIndex + 1} / {images.length}
-              </span>
+              {images.length > 0 && (
+                <span className="glass absolute bottom-4 left-4 !rounded-full px-3 py-1.5 text-xs font-semibold">
+                  {imageIndex + 1} / {images.length}
+                </span>
+              )}
             </div>
           </div>
 
