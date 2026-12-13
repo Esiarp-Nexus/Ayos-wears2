@@ -134,6 +134,40 @@ function Entry() {
         </div>
       </section>
 
+      <section aria-label="AYO'S WEARS collections" className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-12 sm:px-10">
+        <div className="mb-5">
+          <p className="eyebrow">Made to be remembered</p>
+          <h2 className="mt-2 font-serif text-3xl text-[var(--text)] sm:text-4xl">The art of getting dressed.</h2>
+          <p className="mt-2 max-w-xl text-sm text-muted">Explore a glimpse of our traditional and contemporary Nigerian styles.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          <Link to="/login" className="group relative col-span-2 min-h-56 overflow-hidden rounded-3xl border border-white/15 sm:row-span-2 sm:min-h-[27rem]">
+            <img src="/img/traditional-men.png" alt="Traditional Nigerian menswear collection" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+            <span className="absolute bottom-5 left-5 font-serif text-2xl text-white sm:text-3xl">Traditional classics</span>
+          </Link>
+          <Link to="/login" className="group relative min-h-44 overflow-hidden rounded-3xl border border-white/15 sm:min-h-52">
+            <img src="/img/agbada-white.png" alt="White bespoke agbada outfit" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+            <span className="absolute bottom-4 left-4 font-serif text-xl text-white">Bespoke agbada</span>
+          </Link>
+          <Link to="/login" className="group relative min-h-44 overflow-hidden rounded-3xl border border-white/15 sm:min-h-52">
+            <img src="/img/women-agbada.png" alt="Women's agbada fashion" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+            <span className="absolute bottom-4 left-4 font-serif text-xl text-white">Women's elegance</span>
+          </Link>
+          <Link to="/login" className="group relative min-h-44 overflow-hidden rounded-3xl border border-white/15 sm:min-h-52">
+            <img src="/img/senator-navy.png" alt="Midnight navy senator outfit" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+            <span className="absolute bottom-4 left-4 font-serif text-xl text-white">Modern senator</span>
+          </Link>
+          <Link to="/login" className="group relative min-h-44 overflow-hidden rounded-3xl border border-white/15 sm:min-h-52">
+            <img src="/img/women-ankara.png" alt="Women's Ankara fashion" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+            <span className="absolute bottom-4 left-4 font-serif text-xl text-white">Prints with character</span>
+          </Link>
+        </div>
+      </section>
       <footer className="px-5 pb-6 text-xs text-muted sm:px-10">© {new Date().getFullYear()} AYO&rsquo;S WEARS. All rights reserved.</footer>
     </main>
   )
