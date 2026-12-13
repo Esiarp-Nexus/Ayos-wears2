@@ -426,7 +426,7 @@ function AdminProducts() {
                       setError('')
                       setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
                     }
-                    input.value = ''
+                    // Keep the selected filename visible in the native file control.
                   }} />
                   <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' photograph(s) selected — previews appear below.' : 'Choose images from your phone. Selected previews will appear below before you save.'}</p>
                 </div>
