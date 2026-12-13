@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { Photo } from '@/components/Photo'
 import { products as previewProducts, type Category, type Product } from '@/data/fixtures'
@@ -53,6 +53,7 @@ function AdminProducts() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const previews = useMemo(() => (editor?.files || []).map((file) => ({ file, url: URL.createObjectURL(file) })), [editor?.files])
+  const productImageInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -234,10 +235,20 @@ function AdminProducts() {
     for (const [index, file] of editor.files.entries()) {
       const extension = file.type.split('/')[1] === 'jpeg' ? 'jpg' : file.type.split('/')[1]
       const path = `products/${savedProductId}/${crypto.randomUUID()}.${extension}`
-      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false })
-      if (uploadError) {
+      let uploadErrorMessage = ''
+      try {
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, {
+          contentType: file.type,
+          cacheControl: '3600',
+          upsert: false,
+        })
+        uploadErrorMessage = uploadError?.message || ''
+      } catch (uploadFailure) {
+        uploadErrorMessage = uploadFailure instanceof Error ? uploadFailure.message : 'A network error interrupted the upload.'
+      }
+      if (uploadErrorMessage) {
         if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths)
-        setError(`Product details were saved, but image ${index + 1} could not be uploaded: ${uploadError.message}`)
+        setError(`Product details were saved, but photograph ${index + 1} failed: ${uploadErrorMessage}. Check your connection and administrator access, then edit this product to try again.`)
         setBusy(false)
         await refreshStorefront()
         return
@@ -369,11 +380,27 @@ function AdminProducts() {
 
               <div>
                 <span className="label">Product photographs</span>
-                <label className="glass mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink"><ImagePlus size={17} /> Add photographs<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => {
-                  const selected = Array.from(event.target.files || [])
-                  setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
-                  event.target.value = ''
-                }} /></label>
+                <div className="mt-1">
+                  <button type="button" className="glass flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" onClick={() => productImageInputRef.current?.click()} disabled={busy}>
+                    <ImagePlus size={17} /> Choose photographs
+                  </button>
+                  <input
+                    ref={productImageInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    multiple
+                    className="sr-only"
+                    aria-label="Choose product photographs"
+                    onChange={(event) => {
+                      const selected = Array.from(event.currentTarget.files || [])
+                      if (selected.length) {
+                        setError('')
+                        setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
+                      }
+                      event.currentTarget.value = ''
+                    }}
+                  />
+                </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {editor.images.map((image) => (
                     <div key={image.id} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={image.url} alt="Product photograph" widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label="Remove photograph" onClick={() => setEditor({ ...editor, images: editor.images.filter((entry) => entry.id !== image.id) })}><X size={14} /></button></div>
