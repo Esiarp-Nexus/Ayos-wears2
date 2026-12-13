@@ -117,7 +117,7 @@ function AdminOverview() {
         <Metric icon={Clock3} label="Pending requests" value={loading ? '…' : String(stats.pending)} />
         <Metric icon={Package} label="Confirmed" value={loading ? '…' : String(stats.confirmed)} />
         <Metric icon={ShoppingBag} label="Delivered" value={loading ? '…' : String(stats.delivered)} />
-        <Metric icon={Users} label="Customers" value={loading ? '…' : String(stats.customers)} />
+        <Link to="/admin/customers" className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"><Metric icon={Users} label="Customers" value={loading ? '…' : String(stats.customers)} /></Link>
       </div>
 
       <section className="glass mt-6 p-5 sm:p-7">
