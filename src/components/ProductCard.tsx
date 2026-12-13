@@ -14,12 +14,18 @@ export function ProductCard({ product, priority = false }: { product: Product; p
     <article className="glass glass-hover group flex flex-col overflow-hidden !rounded-[1.75rem] p-2">
       <div className="relative overflow-hidden rounded-[1.4rem]">
         <Link to="/shop/product/$slug" params={{ slug: product.slug }} className="block aspect-[3/4]">
-          <Photo
-            src={product.images[0]}
-            alt={`${product.name} — ${category?.name ?? 'outfit'} by AYO'S WEARS`}
-            priority={priority}
-            className="transition-transform duration-700 group-hover:scale-[1.04]"
-          />
+          {product.images[0] ? (
+            <Photo
+              src={product.images[0]}
+              alt={`${product.name} — ${category?.name ?? 'outfit'} by AYO'S WEARS`}
+              priority={priority}
+              className="transition-transform duration-700 group-hover:scale-[1.04]"
+            />
+          ) : (
+            <div className="grid h-full place-items-center bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] p-4 text-center text-xs text-muted">
+              Product photo not uploaded yet
+            </div>
+          )}
         </Link>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#071b35]/70 to-transparent" />
         <button
