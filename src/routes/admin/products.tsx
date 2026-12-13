@@ -417,18 +417,18 @@ function AdminProducts() {
 
               <div>
                 <span className="label">Product photographs</span>
-                <div className="relative mt-1">
-                  <div className="glass flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted">
-                    <ImagePlus size={17} /> Tap here to choose photographs
-                  </div>
-                  <input ref={productImageInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" multiple disabled={busy} className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="Tap to choose product photographs" onChange={(event) => {
-                    const selected = Array.from(event.currentTarget.files || [])
+                <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
+                  <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select product photographs</label>
+                  <input ref={productImageInputRef} type="file" accept="image/*" multiple disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select product photographs from your device" onChange={(event) => {
+                    const input = event.currentTarget
+                    const selected = Array.from(input.files || [])
                     if (selected.length) {
                       setError('')
                       setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
                     }
-                    event.currentTarget.value = ''
+                    input.value = ''
                   }} />
+                  <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' photograph(s) selected — previews appear below.' : 'Choose images from your phone. Selected previews will appear below before you save.'}</p>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {editor.images.map((image) => (
