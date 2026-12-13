@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { Photo } from '@/components/Photo'
 import { products as previewProducts, type Category, type Product } from '@/data/fixtures'
@@ -14,7 +14,9 @@ export const Route = createFileRoute('/admin/products')({
 })
 
 type ProductImage = { id: string; path: string; url: string }
-type ProductEditor = {
+const PRODUCT_DRAFT_KEY = 'ayos-wears-admin-product-draft-v1'
+
+ type ProductEditor = {
   id?: string
   name: string
   slug: string
@@ -34,6 +36,24 @@ type ProductEditor = {
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 const imageLimit = 8 * 1024 * 1024
+const mimeByExtension: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+
+function getImageMime(file: File) {
+  if (imageTypes.includes(file.type)) return file.type
+  const extension = file.name.split('.').pop()?.toLowerCase() || ''
+  return mimeByExtension[extension] || ''
+}
+
+function readSavedProductDraft(): ProductEditor | null {
+  try {
+    const saved = sessionStorage.getItem(PRODUCT_DRAFT_KEY)
+    if (!saved) return null
+    const draft = JSON.parse(saved) as Omit<ProductEditor, 'files'>
+    return { ...draft, files: [] }
+  } catch {
+    return null
+  }
+}
 
 function slugify(value: string) {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -48,11 +68,12 @@ function AdminProducts() {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<Product[]>(isPreviewMode ? previewProducts : [])
   const [imageRecords, setImageRecords] = useState<Record<string, ProductImage[]>>({})
-  const [editor, setEditor] = useState<ProductEditor | null>(null)
+  const [editor, setEditor] = useState<ProductEditor | null>(() => typeof window === 'undefined' ? null : readSavedProductDraft())
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const previews = useMemo(() => (editor?.files || []).map((file) => ({ file, url: URL.createObjectURL(file) })), [editor?.files])
+  const productImageInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -114,6 +135,21 @@ function AdminProducts() {
       })
   }, [])
 
+  useEffect(() => {
+    if (!editor) return
+    try {
+      const { files: _files, ...draft } = editor
+      sessionStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify(draft))
+    } catch {
+      // Keep the editor usable if browser storage is unavailable or full.
+    }
+  }, [editor])
+
+  function closeEditor() {
+    setEditor(null)
+    try { sessionStorage.removeItem(PRODUCT_DRAFT_KEY) } catch { /* storage may be disabled */ }
+  }
+
   useEffect(() => () => previews.forEach(({ url }) => URL.revokeObjectURL(url)), [previews])
 
   const filtered = useMemo(() => items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()) || item.slug.includes(query.toLowerCase())), [items, query])
@@ -162,7 +198,7 @@ function AdminProducts() {
     const price = Number(editor.price)
     if (name.length < 2 || !slug) return setError('Enter a product name and valid URL slug.')
     if (!Number.isSafeInteger(price) || price < 0 || price > 2_147_483_647) return setError('Enter a whole-number price between ₦0 and ₦2,147,483,647.')
-    const invalidFile = editor.files.find((file) => !imageTypes.includes(file.type) || file.size > imageLimit)
+    const invalidFile = editor.files.find((file) => !getImageMime(file) || file.size > imageLimit)
     if (invalidFile) return setError('Every photograph must be JPEG, PNG or WebP and smaller than 8 MB.')
 
     setBusy(true)
@@ -193,7 +229,7 @@ function AdminProducts() {
         createdAt: items.find((item) => item.id === id)?.createdAt || timestamp,
       }
       setItems((current) => editor.id ? current.map((item) => item.id === id ? saved : item) : [saved, ...current])
-      setEditor(null)
+      closeEditor()
       setBusy(false)
       return
     }
@@ -232,9 +268,10 @@ function AdminProducts() {
     const uploadedPaths: string[] = []
     const uploadedImages: ProductImage[] = []
     for (const [index, file] of editor.files.entries()) {
-      const extension = file.type.split('/')[1] === 'jpeg' ? 'jpg' : file.type.split('/')[1]
+      const mimeType = getImageMime(file)
+      const extension = mimeType.split('/')[1] === 'jpeg' ? 'jpg' : mimeType.split('/')[1]
       const path = `products/${savedProductId}/${crypto.randomUUID()}.${extension}`
-      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false })
+      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: mimeType, upsert: false })
       if (uploadError) {
         if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths)
         setError(`Product details were saved, but image ${index + 1} could not be uploaded: ${uploadError.message}`)
@@ -296,7 +333,7 @@ function AdminProducts() {
     setItems((current) => editor.id
       ? current.map((item) => item.id === savedProductId ? savedProduct : item)
       : [savedProduct, ...current])
-    setEditor(null)
+    closeEditor()
     setBusy(false)
     await refreshStorefront()
   }
@@ -340,7 +377,7 @@ function AdminProducts() {
       {editor && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#04122a]/70 p-3 backdrop-blur-sm sm:items-center sm:p-6">
           <section role="dialog" aria-modal="true" aria-labelledby="product-editor-title" className="glass glass-strong max-h-[94dvh] w-full max-w-4xl overflow-y-auto p-5 sm:p-7">
-            <header className="mb-5 flex items-center justify-between"><div><p className="eyebrow">Store catalogue</p><h2 id="product-editor-title" className="display mt-1 text-3xl">{editor.id ? 'Edit product' : 'New product'}</h2></div><button type="button" className="icon-btn" onClick={() => setEditor(null)} aria-label="Close editor"><X size={18} /></button></header>
+            <header className="mb-5 flex items-center justify-between"><div><p className="eyebrow">Store catalogue</p><h2 id="product-editor-title" className="display mt-1 text-3xl">{editor.id ? 'Edit product' : 'New product'}</h2></div><button type="button" className="icon-btn" onClick={closeEditor} aria-label="Close editor"><X size={18} /></button></header>
             <form onSubmit={saveProduct} className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block"><span className="label">Product name</span><input className="field" value={editor.name} onChange={(event) => setEditor({ ...editor, name: event.target.value, slug: slugify(event.target.value) })} required maxLength={160} /></label>
@@ -369,11 +406,25 @@ function AdminProducts() {
 
               <div>
                 <span className="label">Product photographs</span>
-                <label className="glass mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink"><ImagePlus size={17} /> Add photographs<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => {
-                  const selected = Array.from(event.target.files || [])
-                  setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
-                  event.target.value = ''
-                }} /></label>
+                <div className="mt-1">
+                  <button type="button" className="glass flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink disabled:opacity-50" onClick={() => {
+                    try {
+                      const { files: _files, ...draft } = editor
+                      sessionStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify(draft))
+                    } catch { /* best-effort draft backup before opening Android gallery */ }
+                    productImageInputRef.current?.click()
+                  }} disabled={busy}>
+                    <ImagePlus size={17} /> Choose photographs
+                  </button>
+                  <input ref={productImageInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple className="sr-only" aria-label="Choose product photographs" onChange={(event) => {
+                    const selected = Array.from(event.currentTarget.files || [])
+                    if (selected.length) {
+                      setError('')
+                      setEditor((current) => current ? { ...current, files: [...current.files, ...selected] } : current)
+                    }
+                    event.currentTarget.value = ''
+                  }} />
+                </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {editor.images.map((image) => (
                     <div key={image.id} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={image.url} alt="Product photograph" widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label="Remove photograph" onClick={() => setEditor({ ...editor, images: editor.images.filter((entry) => entry.id !== image.id) })}><X size={14} /></button></div>
@@ -382,10 +433,10 @@ function AdminProducts() {
                     <div key={`${file.name}-${index}`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={url} alt={`New photograph preview ${index + 1}`} widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label={`Remove new photograph ${index + 1}`} onClick={() => setEditor({ ...editor, files: editor.files.filter((_, fileIndex) => fileIndex !== index) })}><X size={14} /></button></div>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB each. Removed images are detached from this product but retained in storage.</p>
+                <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB each. Your product details are saved as a draft while you choose photos. Removed images are detached from this product but retained in storage.</p>
               </div>
               {error && <p role="alert" className="rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-400">{error}</p>}
-              <div className="flex justify-end gap-2 border-t border-line pt-4"><button type="button" className="btn btn-glass" onClick={() => setEditor(null)} disabled={busy}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button></div>
+              <div className="flex justify-end gap-2 border-t border-line pt-4"><button type="button" className="btn btn-glass" onClick={closeEditor} disabled={busy}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button></div>
             </form>
           </section>
         </div>
