@@ -19,20 +19,13 @@ export function formatDate(iso: string, withTime = false) {
 
 type ImgOpts = { w: number; h?: number; fit?: 'cover' | 'contain'; position?: 'top' | 'bottom' | 'center'; q?: number }
 
-/** Use Supabase Storage transformations when available; other images stay at their original URL. */
-export function img(src: string, { w, q = 78 }: ImgOpts) {
-  try {
-    const url = new URL(src)
-    if (!url.pathname.includes('/storage/v1/object/public/')) return src
-
-    url.pathname = url.pathname.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/')
-    url.searchParams.set('width', String(w))
-    url.searchParams.set('quality', String(q))
-    url.searchParams.set('format', 'webp')
-    return url.toString()
-  } catch {
-    return src
-  }
+/** Keep Supabase Storage images on their original public URL.
+ * The render/image endpoint requires image-transformation support and can return
+ * errors on projects where that feature is unavailable. Native browser sizing
+ * and object-fit handle presentation without breaking customer product photos.
+ */
+export function img(src: string, _opts: ImgOpts) {
+  return src
 }
 
 export function srcSet(src: string, widths: number[], opts: Omit<ImgOpts, 'w'> = {}) {
