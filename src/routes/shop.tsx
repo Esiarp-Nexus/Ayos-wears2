@@ -20,11 +20,12 @@ function ShopLayout() {
   const { customer, isAdministrator, hydrated, cartCount, announcements } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
+  const publicProductPath = location.pathname.startsWith('/shop/product/')
   const previewablePath = location.pathname === '/shop'
     || location.pathname === '/shop/catalogue'
     || location.pathname === '/shop/cart'
     || location.pathname === '/shop/billing'
-    || location.pathname.startsWith('/shop/product/')
+    || publicProductPath
 
   useEffect(() => {
     if (!hydrated) return
@@ -32,8 +33,8 @@ function ShopLayout() {
       void navigate({ to: '/shop', replace: true })
       return
     }
-    if (!customer && !isAdministrator) void navigate({ to: '/login', replace: true })
-  }, [hydrated, customer, isAdministrator, previewablePath, navigate])
+    if (!customer && !isAdministrator && !publicProductPath) void navigate({ to: '/login', replace: true })
+  }, [hydrated, customer, isAdministrator, previewablePath, publicProductPath, navigate])
 
   return (
     <div className="min-h-dvh pb-28 sm:pb-12">
@@ -73,7 +74,7 @@ function ShopLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{customer || isAdministrator && previewablePath ? <Outlet /> : <PageLoader />}</main>
+      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{customer || isAdministrator && previewablePath || publicProductPath ? <Outlet /> : <PageLoader />}</main>
 
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-3 bottom-3 z-50 sm:hidden" aria-label="Mobile">
