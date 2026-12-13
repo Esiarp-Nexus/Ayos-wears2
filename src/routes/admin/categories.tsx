@@ -237,15 +237,29 @@ function AdminCategories() {
                 <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
                   <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select category photograph</label>
                   <input type="file" accept="image/*" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select category photograph from your device" onChange={(event) => {
-                    const input = event.currentTarget
-                    const selected = input.files?.[0]
-                    if (selected) {
-                      setError('')
-                      setEditor((current) => current ? { ...current, imageFile: selected } : current)
+                    const selected = event.currentTarget.files?.[0]
+                    if (!selected) {
+                      setError('Your phone returned no image to the page. Reopen the picker and choose an image file, not a folder or cloud shortcut.')
+                      return
                     }
-                    // Keep the selected filename visible in the native file control.
+                    setError('')
+                    setEditor((current) => current ? (
+                      current.imageFile && current.imageFile.name === selected.name && current.imageFile.size === selected.size && current.imageFile.lastModified === selected.lastModified
+                        ? current
+                        : { ...current, imageFile: selected }
+                    ) : current)
+                  }}
+                  onInput={(event) => {
+                    const selected = (event.currentTarget as HTMLInputElement).files?.[0]
+                    if (!selected) return
+                    setError('')
+                    setEditor((current) => current ? (
+                      current.imageFile && current.imageFile.name === selected.name && current.imageFile.size === selected.size && current.imageFile.lastModified === selected.lastModified
+                        ? current
+                        : { ...current, imageFile: selected }
+                    ) : current)
                   }} />
-                  <p className="mt-2 text-xs text-muted">{editor.imageFile ? "1 photograph selected — preview shown below." : "Choose an image from your phone. Its preview will appear before saving."}</p>
+                  <p className="mt-2 text-xs text-muted">{editor.imageFile ? "The app received: " + editor.imageFile.name : "Choose an image from your phone. The app will confirm the filename here when it receives it."}</p>
                 </div>
                 <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line bg-black/10">{imagePreview ? <img src={imagePreview} alt="Selected category photograph preview" className="h-full w-full object-cover" /> : <Photo src={editor.image} alt="Current category image" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" />}</div>
                 {editor.imageFile && <p className="mt-2 text-xs text-muted">Selected: {editor.imageFile.name}</p>}
