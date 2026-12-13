@@ -60,16 +60,11 @@ function ShopLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
-            <Link to="/shop/wishlist" className="icon-btn md:!hidden" aria-label="Wishlist">
-              <Heart size={18} />
-            </Link>
-            <NotificationsMenu />
+            {!isAdministrator && <Link to="/shop/wishlist" className="icon-btn md:!hidden" aria-label="Wishlist"><Heart size={18} /></Link>}
+            {!isAdministrator && <NotificationsMenu />}
             <ThemeToggle />
-            <Link to="/shop/cart" className="icon-btn hidden sm:inline-grid" aria-label={`Shopping cart, ${cartCount} items`}>
-              <ShoppingBag size={18} />
-              {cartCount > 0 && <CountBubble n={cartCount} />}
-            </Link>
-            <ProfileMenu />
+            {!isAdministrator && <Link to="/shop/cart" className="icon-btn hidden sm:inline-grid" aria-label={`Shopping cart, ${cartCount} items`}><ShoppingBag size={18} />{cartCount > 0 && <CountBubble n={cartCount} />}</Link>}
+            {!isAdministrator && <ProfileMenu />}
           </div>
         </div>
       </header>
