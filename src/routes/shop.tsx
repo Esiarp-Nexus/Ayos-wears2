@@ -22,6 +22,8 @@ function ShopLayout() {
   const navigate = useNavigate()
   const previewablePath = location.pathname === '/shop'
     || location.pathname === '/shop/catalogue'
+    || location.pathname === '/shop/cart'
+    || location.pathname === '/shop/billing'
     || location.pathname.startsWith('/shop/product/')
 
   useEffect(() => {
@@ -35,7 +37,7 @@ function ShopLayout() {
 
   return (
     <div className="min-h-dvh pb-28 sm:pb-12">
-      {isAdministrator && <div className="flex items-center justify-center gap-3 border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-xs"><span>Storefront Preview</span><Link to="/admin" className="font-semibold text-accent underline">Return to dashboard</Link></div>}
+      {isAdministrator && <div className="flex items-center justify-center border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-xs"><span>Storefront Preview · Preview-only mode</span></div>}
       <div className="border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-center text-xs font-medium">
         <Megaphone size={13} className="mr-1.5 inline -translate-y-px text-accent" />
         {announcements[0]?.text || 'Discover the latest AYO’S WEARS collection.'}
