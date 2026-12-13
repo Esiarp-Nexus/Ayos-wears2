@@ -75,6 +75,9 @@ function BillingPage() {
       return
     }
 
+    // Reserve a tab immediately in the click handler so mobile popup blockers
+    // do not block the WhatsApp handoff after the network request completes.
+    const whatsappWindow = window.open('about:blank', '_blank')
     setBusy(true)
     const profile = await updateCustomer({
       name: customer.name,
@@ -87,6 +90,7 @@ function BillingPage() {
       deliveryInstructions: customer.deliveryInstructions,
     })
     if (!profile.ok) {
+      whatsappWindow?.close()
       setBusy(false)
       setError(profile.message)
       return
@@ -94,6 +98,7 @@ function BillingPage() {
 
     const supabase = getSupabaseClient()
     if (!supabase) {
+      whatsappWindow?.close()
       setBusy(false)
       setError('Secure checkout is unavailable.')
       return
@@ -101,6 +106,7 @@ function BillingPage() {
     const { data } = await supabase.auth.getSession()
     const token = data.session?.access_token
     if (!token) {
+      whatsappWindow?.close()
       setBusy(false)
       setError('Please sign in again.')
       return
@@ -131,6 +137,7 @@ function BillingPage() {
       })
       const result = await response.json().catch(() => ({ message: 'Order submission failed' }))
       if (!response.ok) {
+        whatsappWindow?.close()
         setError(result.message || 'Order submission failed')
         setBusy(false)
         return
@@ -160,9 +167,14 @@ function BillingPage() {
       setPreparedMessage(message)
       setPreparedLink(link)
       selectedLines.forEach((line) => removeLine(line.key))
-      window.open(link, '_blank', 'noopener,noreferrer')
-      await navigate({ to: '/shop/checkout-success', search: { ref: result.reference } })
+      if (whatsappWindow) {
+        whatsappWindow.location.href = link
+        await navigate({ to: '/shop/checkout-success', search: { ref: result.reference } })
+      } else {
+        setError('Your order is saved. Your browser blocked the WhatsApp tab; tap “Open WhatsApp” below to send your order.')
+      }
     } catch {
+      whatsappWindow?.close()
       setError('Order submission failed due to a connection problem. Please check My Orders before retrying.')
     } finally {
       setBusy(false)

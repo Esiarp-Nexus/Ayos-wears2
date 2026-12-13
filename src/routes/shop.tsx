@@ -20,9 +20,12 @@ function ShopLayout() {
   const { customer, isAdministrator, hydrated, cartCount, announcements } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
+  const publicProductPath = location.pathname.startsWith('/shop/product/')
   const previewablePath = location.pathname === '/shop'
     || location.pathname === '/shop/catalogue'
-    || location.pathname.startsWith('/shop/product/')
+    || location.pathname === '/shop/cart'
+    || location.pathname === '/shop/billing'
+    || publicProductPath
 
   useEffect(() => {
     if (!hydrated) return
@@ -30,12 +33,12 @@ function ShopLayout() {
       void navigate({ to: '/shop', replace: true })
       return
     }
-    if (!customer && !isAdministrator) void navigate({ to: '/login', replace: true })
-  }, [hydrated, customer, isAdministrator, previewablePath, navigate])
+    if (!customer && !isAdministrator && !publicProductPath) void navigate({ to: '/login', replace: true })
+  }, [hydrated, customer, isAdministrator, previewablePath, publicProductPath, navigate])
 
   return (
     <div className="min-h-dvh pb-28 sm:pb-12">
-      {isAdministrator && <div className="flex items-center justify-center gap-3 border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-xs"><span>Storefront Preview</span><Link to="/admin" className="font-semibold text-accent underline">Return to dashboard</Link></div>}
+      {isAdministrator && <div className="flex items-center justify-center border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-xs"><span>Storefront Preview · Preview-only mode</span></div>}
       <div className="border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-center text-xs font-medium">
         <Megaphone size={13} className="mr-1.5 inline -translate-y-px text-accent" />
         {announcements[0]?.text || 'Discover the latest AYO’S WEARS collection.'}
@@ -45,7 +48,7 @@ function ShopLayout() {
         <div className="glass glass-strong mx-auto flex max-w-7xl items-center gap-3 !rounded-full py-2 pl-5 pr-2">
           <Wordmark size="sm" to="/shop" />
           <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Main">
-            {nav.map((n) => (
+            {nav.filter((n) => !isAdministrator || n.to === '/shop' || n.to === '/shop/catalogue').map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
@@ -57,21 +60,16 @@ function ShopLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
-            <Link to="/shop/wishlist" className="icon-btn md:!hidden" aria-label="Wishlist">
-              <Heart size={18} />
-            </Link>
-            <NotificationsMenu />
+            {!isAdministrator && <Link to="/shop/wishlist" className="icon-btn md:!hidden" aria-label="Wishlist"><Heart size={18} /></Link>}
+            {!isAdministrator && <NotificationsMenu />}
             <ThemeToggle />
-            <Link to="/shop/cart" className="icon-btn hidden sm:inline-grid" aria-label={`Shopping cart, ${cartCount} items`}>
-              <ShoppingBag size={18} />
-              {cartCount > 0 && <CountBubble n={cartCount} />}
-            </Link>
-            <ProfileMenu />
+            {!isAdministrator && <Link to="/shop/cart" className="icon-btn hidden sm:inline-grid" aria-label={`Shopping cart, ${cartCount} items`}><ShoppingBag size={18} />{cartCount > 0 && <CountBubble n={cartCount} />}</Link>}
+            {!isAdministrator && <ProfileMenu />}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{customer || isAdministrator && previewablePath ? <Outlet /> : <PageLoader />}</main>
+      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{customer || isAdministrator && previewablePath || publicProductPath ? <Outlet /> : <PageLoader />}</main>
 
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-3 bottom-3 z-50 sm:hidden" aria-label="Mobile">
@@ -82,7 +80,7 @@ function ShopLayout() {
             { to: '/shop/cart', label: 'Cart', icon: ShoppingBag, badge: cartCount },
             { to: '/shop/orders', label: 'Orders', icon: Package },
             { to: '/shop/profile', label: 'Profile', icon: User },
-          ].map((t) => (
+          ].filter((t) => !isAdministrator || t.to === '/shop' || t.to === '/shop/catalogue').map((t) => (
             <Link
               key={t.to}
               to={t.to}
