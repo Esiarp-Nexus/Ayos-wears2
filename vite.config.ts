@@ -14,8 +14,8 @@ const config = defineConfig(({ command, mode }) => {
   const candidateSiteUrl = process.env.VERCEL_ENV === 'preview'
     ? process.env.VERCEL_URL || 'http://localhost:3000'
     : process.env.VERCEL_ENV === 'production'
-      ? 'https://ayos-wears.vercel.app'
-      : env.VITE_SITE_URL || (isProductionBuild ? 'https://ayos-wears.vercel.app' : 'http://localhost:3000')
+      ? 'https://ayos-wears-store.vercel.app'
+      : env.VITE_SITE_URL || (isProductionBuild ? 'https://ayos-wears-store.vercel.app' : 'http://localhost:3000')
   const siteUrl = new URL(candidateSiteUrl.includes('://') ? candidateSiteUrl : `https://${candidateSiteUrl}`).origin
 
   return {
