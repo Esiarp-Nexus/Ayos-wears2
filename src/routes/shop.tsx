@@ -48,7 +48,7 @@ function ShopLayout() {
         <div className="glass glass-strong mx-auto flex max-w-7xl items-center gap-3 !rounded-full py-2 pl-5 pr-2">
           <Wordmark size="sm" to="/shop" />
           <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Main">
-            {nav.map((n) => (
+            {nav.filter((n) => !isAdministrator || n.to === '/shop' || n.to === '/shop/catalogue').map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
@@ -85,7 +85,7 @@ function ShopLayout() {
             { to: '/shop/cart', label: 'Cart', icon: ShoppingBag, badge: cartCount },
             { to: '/shop/orders', label: 'Orders', icon: Package },
             { to: '/shop/profile', label: 'Profile', icon: User },
-          ].map((t) => (
+          ].filter((t) => !isAdministrator || t.to === '/shop' || t.to === '/shop/catalogue').map((t) => (
             <Link
               key={t.to}
               to={t.to}
