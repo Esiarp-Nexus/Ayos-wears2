@@ -271,10 +271,20 @@ function AdminProducts() {
       const mimeType = getImageMime(file)
       const extension = mimeType.split('/')[1] === 'jpeg' ? 'jpg' : mimeType.split('/')[1]
       const path = `products/${savedProductId}/${crypto.randomUUID()}.${extension}`
-      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: mimeType, upsert: false })
-      if (uploadError) {
+      let uploadErrorMessage = ''
+      try {
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, {
+          contentType: mimeType,
+          cacheControl: '3600',
+          upsert: false,
+        })
+        uploadErrorMessage = uploadError?.message || ''
+      } catch (uploadFailure) {
+        uploadErrorMessage = uploadFailure instanceof Error ? uploadFailure.message : 'A network error interrupted the upload.'
+      }
+      if (uploadErrorMessage) {
         if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths)
-        setError(`Product details were saved, but image ${index + 1} could not be uploaded: ${uploadError.message}`)
+        setError(`Product details were saved, but photograph ${index + 1} failed: ${uploadErrorMessage}. Your form details are still saved as a draft; check your connection and try again.`)
         setBusy(false)
         await refreshStorefront()
         return
