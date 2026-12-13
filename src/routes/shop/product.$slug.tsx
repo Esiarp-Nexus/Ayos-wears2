@@ -1,6 +1,6 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Heart, Link2, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { Photo } from '@/components/Photo'
 import { getProductBySlug, type Product } from '@/data/fixtures'
 import { formatNaira } from '@/lib/format'
@@ -49,7 +49,8 @@ function ProductPage() {
 }
 
 function ProductDetail({ product, category }: { product: Product; category?: { name: string } }) {
-  const { wishlist, toggleWishlist, addToCart, notify } = useStore()
+  const { customer, wishlist, toggleWishlist, addToCart, notify } = useStore()
+  const navigate = useNavigate()
   const [imageIndex, setImageIndex] = useState(0)
   const [size, setSize] = useState(product.sizes[0] ?? '')
   const [style, setStyle] = useState(product.styles[0] ?? '')
@@ -61,7 +62,27 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
     setImageIndex((current) => (current + direction + images.length) % images.length)
   }
 
+  async function shareProduct() {
+    const url = `${window.location.origin}/shop/product/${product.slug}`
+    const shareData = { title: product.name, text: `View ${product.name} at AYO'S WEARS`, url }
+    try {
+      if (navigator.share) await navigator.share(shareData)
+      else {
+        await navigator.clipboard.writeText(url)
+        notify('Product link copied')
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return
+      try { await navigator.clipboard.writeText(url); notify('Product link copied') }
+      catch { notify('Unable to share this link on this device', 'error') }
+    }
+  }
+
   function handleAddToCart() {
+    if (!customer) {
+      void navigate({ to: '/login', search: { redirect: `/shop/product/${product.slug}` } as never })
+      return
+    }
     addToCart(product.id, {
       ...(size ? { size } : {}),
       ...(style ? { style } : {}),
@@ -225,13 +246,14 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
             <button type="button" onClick={handleAddToCart} disabled={!product.available} className="btn btn-primary w-full">
               <ShoppingBag size={18} /> Add to cart
             </button>
             <button
               type="button"
               onClick={() => {
+                if (!customer) { void navigate({ to: '/login' }); return }
                 toggleWishlist(product.id)
                 notify(saved ? 'Removed from wishlist' : 'Saved to wishlist')
               }}
@@ -241,6 +263,9 @@ function ProductDetail({ product, category }: { product: Product; category?: { n
             >
               <Heart size={18} className={saved ? 'fill-[var(--accent)] text-accent' : ''} />
               <span className="sm:sr-only">{saved ? 'Saved' : 'Wishlist'}</span>
+            </button>
+            <button type="button" onClick={() => void shareProduct()} className="btn btn-glass sm:!w-14 sm:!px-0" aria-label="Share product link">
+              <Link2 size={18} /><span className="sm:sr-only">Share</span>
             </button>
           </div>
 
