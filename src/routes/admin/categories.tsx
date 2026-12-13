@@ -137,6 +137,7 @@ function AdminCategories() {
         return
       }
       categoryId = data.id
+      setEditor((current) => current ? { ...current, id: data.id } : current)
     }
     if (!categoryId) {
       setError('The category could not be saved.')
