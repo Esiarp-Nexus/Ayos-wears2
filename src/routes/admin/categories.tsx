@@ -41,7 +41,16 @@ function AdminCategories() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [busy, setBusy] = useState(false)
-  const imagePreview = useMemo(() => editor?.imageFile ? URL.createObjectURL(editor.imageFile) : '', [editor?.imageFile])
+  const [imagePreview, setImagePreview] = useState('')
+  useEffect(() => {
+    if (!editor?.imageFile) {
+      setImagePreview('')
+      return
+    }
+    const url = URL.createObjectURL(editor.imageFile)
+    setImagePreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [editor?.imageFile])
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -76,9 +85,6 @@ function AdminCategories() {
       })
   }, [])
 
-  useEffect(() => () => {
-    if (imagePreview) URL.revokeObjectURL(imagePreview)
-  }, [imagePreview])
 
   function openEditor(category?: Category) {
     setError('')
