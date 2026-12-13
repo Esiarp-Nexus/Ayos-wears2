@@ -134,6 +134,7 @@ function AdminProducts() {
   // Android may suspend or recreate the page while its system file picker is open.
   // Keep the actual File objects in IndexedDB so the editor can restore them.
   useEffect(() => {
+    if (!editor) return
     let active = true
     void loadProductFiles().then((files) => {
       if (!active || !files.length) return
