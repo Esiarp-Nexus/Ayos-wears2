@@ -73,49 +73,15 @@ function AdminProducts() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [previews, setPreviews] = useState<Array<{ file: File; url: string }>>([])
+  // Use the browser's native Blob URL for previews. Avoid decoding/resizing
+  // large phone photos in JavaScript, which can exhaust memory on low-RAM Android.
   useEffect(() => {
-    let cancelled = false
-    const createdUrls: string[] = []
-
-    async function buildPreviews() {
-      const next: Array<{ file: File; url: string }> = []
-      for (const file of editor?.files || []) {
-        let url = ''
-        try {
-          if (typeof createImageBitmap === 'function') {
-            const bitmap = await createImageBitmap(file, { resizeWidth: 720, resizeQuality: 'low' })
-            const canvas = document.createElement('canvas')
-            canvas.width = bitmap.width
-            canvas.height = bitmap.height
-            const context = canvas.getContext('2d')
-            if (!context) throw new Error('Image preview is unavailable')
-            context.drawImage(bitmap, 0, 0)
-            bitmap.close()
-            const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.72))
-            url = URL.createObjectURL(thumbnail || file)
-          } else {
-            url = URL.createObjectURL(file)
-          }
-        } catch {
-          url = URL.createObjectURL(file)
-        }
-
-        if (cancelled) {
-          URL.revokeObjectURL(url)
-          return
-        }
-        createdUrls.push(url)
-        next.push({ file, url })
-        setPreviews([...next])
-      }
-      if (!cancelled) setPreviews(next)
-    }
-
-    void buildPreviews()
-    return () => {
-      cancelled = true
-      createdUrls.forEach((url) => URL.revokeObjectURL(url))
-    }
+    const next = (editor?.files || []).map((file) => ({
+      file,
+      url: URL.createObjectURL(file),
+    }))
+    setPreviews(next)
+    return () => next.forEach(({ url }) => URL.revokeObjectURL(url))
   }, [editor?.files])
   const productImageInputRef = useRef<HTMLInputElement>(null)
 
@@ -243,6 +209,9 @@ function AdminProducts() {
     if (!Number.isSafeInteger(price) || price < 0 || price > 2_147_483_647) return setError('Enter a whole-number price between ₦0 and ₦2,147,483,647.')
     const invalidFile = editor.files.find((file) => !getImageMime(file) || file.size > imageLimit)
     if (invalidFile) return setError('Every photograph must be JPEG, PNG or WebP and smaller than 8 MB.')
+    if (!editor.images.length && !editor.files.length) {
+      return setError('No product photograph is attached. Please choose a JPEG, PNG or WebP image and wait for its preview before saving. The homepage image is only a placeholder, not your product photo.')
+    }
 
     setBusy(true)
     setError('')
@@ -462,7 +431,7 @@ function AdminProducts() {
                 <span className="label">Product photographs</span>
                 <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
                   <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select product photographs</label>
-                  <input ref={productImageInputRef} type="file" accept="image/*" multiple disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select product photographs from your device" onClick={() => {
+                  <input ref={productImageInputRef} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select product photographs from your device" onClick={() => {
                     if (!editor) return
                     try {
                       const { files: _files, ...draft } = editor
@@ -489,7 +458,7 @@ function AdminProducts() {
                       return additions.length ? { ...current, files: [...current.files, ...additions] } : current
                     })
                   }} />
-                  <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' photograph(s) received by the app:' : 'Choose images from your phone. The app will list each file it receives here.'}</p>
+                  <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' image file(s) attached to this product.' : 'Choose JPEG, PNG or WebP images from your phone. The app will confirm each attached file here.'}</p>
                   {editor.files.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink">{editor.files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`} className="truncate">✓ {file.name}</li>)}</ul>}
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -497,7 +466,7 @@ function AdminProducts() {
                     <div key={image.id} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={image.url} alt="Product photograph" widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label="Remove photograph" onClick={() => setEditor({ ...editor, images: editor.images.filter((entry) => entry.id !== image.id) })}><X size={14} /></button></div>
                   ))}
                   {previews.map(({ file, url }, index) => (
-                    <div key={`${file.name}-${index}`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><img src={url} alt={`New photograph preview ${index + 1}`} className="h-full w-full object-cover" /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label={`Remove new photograph ${index + 1}`} onClick={() => setEditor({ ...editor, files: editor.files.filter((_, fileIndex) => fileIndex !== index) })}><X size={14} /></button></div>
+                    <div key={`${file.name}-${index}`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><img src={url} alt={`New photograph preview ${index + 1}`} className="h-full w-full object-cover" onError={() => setError(`The selected file "${file.name}" is not displaying as a supported image. Please choose a JPG, PNG or WebP photo.`)} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label={`Remove new photograph ${index + 1}`} onClick={() => setEditor({ ...editor, files: editor.files.filter((_, fileIndex) => fileIndex !== index) })}><X size={14} /></button></div>
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB each. Your product details are saved as a draft while you choose photos. Removed images are detached from this product but retained in storage.</p>
