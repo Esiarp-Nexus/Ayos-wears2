@@ -73,16 +73,12 @@ function AdminProducts() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [previews, setPreviews] = useState<Array<{ file: File; url: string }>>([])
-  // Use the browser's native Blob URL for previews. Avoid decoding/resizing
-  // large phone photos in JavaScript, which can exhaust memory on low-RAM Android.
-  useEffect(() => {
-    const next = (editor?.files || []).map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    }))
-    setPreviews(next)
-    return () => next.forEach(({ url }) => URL.revokeObjectURL(url))
-  }, [editor?.files])
+  const previewUrlsRef = useRef(new Set<string>())
+  // Keep preview URLs alive for the entire time their selected files remain attached.
+  useEffect(() => () => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    previewUrlsRef.current.clear()
+  }, [])
   const productImageInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -156,6 +152,9 @@ function AdminProducts() {
   }, [editor])
 
   function closeEditor() {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    previewUrlsRef.current.clear()
+    setPreviews([])
     setEditor(null)
     try { sessionStorage.removeItem(PRODUCT_DRAFT_KEY) } catch { /* storage may be disabled */ }
   }
@@ -389,7 +388,7 @@ function AdminProducts() {
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {filtered.map((product) => (
           <article key={product.id} className="glass overflow-hidden p-2">
-            <div className="aspect-[4/5] overflow-hidden rounded-xl"><Photo src={product.images[0] || '/img/hero.png'} alt={product.name} widths={[320]} sizes="25vw" ratio={4 / 5} position="top" /></div>
+            <div className="aspect-[4/5] overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]">{product.images[0] ? <Photo src={product.images[0]} alt={product.name} widths={[320]} sizes="25vw" ratio={4 / 5} position="top" /> : <div className="grid h-full place-items-center p-4 text-center text-xs text-muted">No product photo uploaded</div>}</div>
             <div className="p-2"><p className="truncate font-bold">{product.name}</p><p className="mt-1 text-sm text-muted">{formatNaira(product.price)}</p><p className={`mt-1 text-xs ${product.available ? 'text-emerald-400' : 'text-rose-400'}`}>{product.available ? 'Available' : 'Unavailable'}{product.featured ? ' · Featured' : ''}</p><div className="mt-3 flex justify-end"><button type="button" className="icon-btn !h-9 !w-9" aria-label={`Edit ${product.name}`} onClick={() => openEditor(product)}><Pencil size={15} /></button><button type="button" className="icon-btn !h-9 !w-9 text-rose-400" aria-label={`Delete ${product.name}`} onClick={() => deleteProduct(product)}><Trash2 size={15} /></button></div></div>
           </article>
         ))}
@@ -446,17 +445,22 @@ function AdminProducts() {
                       return
                     }
                     setError('')
-                    setEditor((current) => {
-                      if (!current) return current
-                      const existing = new Set(current.files.map((file) => `${file.name}:${file.size}:${file.lastModified}`))
-                      const additions = selected.filter((file) => {
-                        const key = `${file.name}:${file.size}:${file.lastModified}`
-                        if (existing.has(key)) return false
-                        existing.add(key)
-                        return true
-                      })
-                      return additions.length ? { ...current, files: [...current.files, ...additions] } : current
+                    const existing = new Set((editor?.files || []).map((file) => `${file.name}:${file.size}:${file.lastModified}`))
+                    const additions = selected.filter((file) => {
+                      const key = `${file.name}:${file.size}:${file.lastModified}`
+                      if (existing.has(key)) return false
+                      existing.add(key)
+                      return true
                     })
+                    if (additions.length) {
+                      const nextPreviews = additions.map((file) => {
+                        const url = URL.createObjectURL(file)
+                        previewUrlsRef.current.add(url)
+                        return { file, url }
+                      })
+                      setPreviews((current) => [...current, ...nextPreviews])
+                      setEditor((current) => current ? { ...current, files: [...current.files, ...additions] } : current)
+                    }
                   }} />
                   <p className="mt-2 text-xs text-muted">{editor.files.length ? editor.files.length + ' image file(s) attached to this product.' : 'Choose JPEG, PNG or WebP images from your phone. The app will confirm each attached file here.'}</p>
                   {editor.files.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink">{editor.files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`} className="truncate">✓ {file.name}</li>)}</ul>}
@@ -466,7 +470,15 @@ function AdminProducts() {
                     <div key={image.id} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><Photo src={image.url} alt="Product photograph" widths={[192]} sizes="20vw" ratio={4 / 5} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label="Remove photograph" onClick={() => setEditor({ ...editor, images: editor.images.filter((entry) => entry.id !== image.id) })}><X size={14} /></button></div>
                   ))}
                   {previews.map(({ file, url }, index) => (
-                    <div key={`${file.name}-${index}`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><img src={url} alt={`New photograph preview ${index + 1}`} className="h-full w-full object-cover" onError={() => setError(`The selected file "${file.name}" is not displaying as a supported image. Please choose a JPG, PNG or WebP photo.`)} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label={`Remove new photograph ${index + 1}`} onClick={() => setEditor({ ...editor, files: editor.files.filter((_, fileIndex) => fileIndex !== index) })}><X size={14} /></button></div>
+                    <div key={`${file.name}-${index}`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line"><img src={url} alt={`New photograph preview ${index + 1}`} className="h-full w-full object-cover" onError={() => setError(`The selected file "${file.name}" is not displaying as a supported image. Please choose a JPG, PNG or WebP photo.`)} /><button type="button" className="icon-btn absolute right-1 top-1 !h-8 !w-8 bg-[color-mix(in_srgb,var(--bg)_75%,transparent)]" aria-label={`Remove new photograph ${index + 1}`} onClick={() => {
+                      const removed = previews[index]
+                      if (removed) {
+                        URL.revokeObjectURL(removed.url)
+                        previewUrlsRef.current.delete(removed.url)
+                      }
+                      setPreviews((current) => current.filter((_, fileIndex) => fileIndex !== index))
+                      setEditor((current) => current ? { ...current, files: current.files.filter((_, fileIndex) => fileIndex !== index) } : current)
+                    }}><X size={14} /></button></div>
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB each. Your product details are saved as a draft while you choose photos. Removed images are detached from this product but retained in storage.</p>
