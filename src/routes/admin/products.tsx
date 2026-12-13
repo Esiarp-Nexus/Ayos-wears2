@@ -417,17 +417,11 @@ function AdminProducts() {
 
               <div>
                 <span className="label">Product photographs</span>
-                <div className="mt-1">
-                  <button type="button" className="glass flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted hover:text-ink disabled:opacity-50" onClick={() => {
-                    try {
-                      const { files: _files, ...draft } = editor
-                      sessionStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify(draft))
-                    } catch { /* best-effort draft backup before opening Android gallery */ }
-                    productImageInputRef.current?.click()
-                  }} disabled={busy}>
-                    <ImagePlus size={17} /> Choose photographs
-                  </button>
-                  <input ref={productImageInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple className="sr-only" aria-label="Choose product photographs" onChange={(event) => {
+                <div className="relative mt-1">
+                  <div className="glass flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted">
+                    <ImagePlus size={17} /> Tap here to choose photographs
+                  </div>
+                  <input ref={productImageInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" multiple disabled={busy} className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="Tap to choose product photographs" onChange={(event) => {
                     const selected = Array.from(event.currentTarget.files || [])
                     if (selected.length) {
                       setError('')
