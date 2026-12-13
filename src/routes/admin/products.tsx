@@ -74,9 +74,48 @@ function AdminProducts() {
   const [error, setError] = useState('')
   const [previews, setPreviews] = useState<Array<{ file: File; url: string }>>([])
   useEffect(() => {
-    const next = (editor?.files || []).map((file) => ({ file, url: URL.createObjectURL(file) }))
-    setPreviews(next)
-    return () => next.forEach(({ url }) => URL.revokeObjectURL(url))
+    let cancelled = false
+    const createdUrls: string[] = []
+
+    async function buildPreviews() {
+      const next: Array<{ file: File; url: string }> = []
+      for (const file of editor?.files || []) {
+        let url = ''
+        try {
+          if (typeof createImageBitmap === 'function') {
+            const bitmap = await createImageBitmap(file, { resizeWidth: 720, resizeQuality: 'low' })
+            const canvas = document.createElement('canvas')
+            canvas.width = bitmap.width
+            canvas.height = bitmap.height
+            const context = canvas.getContext('2d')
+            if (!context) throw new Error('Image preview is unavailable')
+            context.drawImage(bitmap, 0, 0)
+            bitmap.close()
+            const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.72))
+            url = URL.createObjectURL(thumbnail || file)
+          } else {
+            url = URL.createObjectURL(file)
+          }
+        } catch {
+          url = URL.createObjectURL(file)
+        }
+
+        if (cancelled) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        createdUrls.push(url)
+        next.push({ file, url })
+        setPreviews([...next])
+      }
+      if (!cancelled) setPreviews(next)
+    }
+
+    void buildPreviews()
+    return () => {
+      cancelled = true
+      createdUrls.forEach((url) => URL.revokeObjectURL(url))
+    }
   }, [editor?.files])
   const productImageInputRef = useRef<HTMLInputElement>(null)
 
@@ -423,28 +462,20 @@ function AdminProducts() {
                 <span className="label">Product photographs</span>
                 <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
                   <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select product photographs</label>
-                  <input ref={productImageInputRef} type="file" accept="image/*" multiple disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select product photographs from your device" onChange={(event) => {
+                  <input ref={productImageInputRef} type="file" accept="image/*" multiple disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select product photographs from your device" onClick={() => {
+                    if (!editor) return
+                    try {
+                      const { files: _files, ...draft } = editor
+                      sessionStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify(draft))
+                    } catch {
+                      // Keep the picker usable if browser storage is unavailable.
+                    }
+                  }} onChange={(event) => {
                     const selected = Array.from(event.currentTarget.files || [])
                     if (!selected.length) {
                       setError('Your phone returned no image to the page. Reopen the picker and choose an image file, not a folder or cloud shortcut.')
                       return
                     }
-                    setError('')
-                    setEditor((current) => {
-                      if (!current) return current
-                      const existing = new Set(current.files.map((file) => `${file.name}:${file.size}:${file.lastModified}`))
-                      const additions = selected.filter((file) => {
-                        const key = `${file.name}:${file.size}:${file.lastModified}`
-                        if (existing.has(key)) return false
-                        existing.add(key)
-                        return true
-                      })
-                      return additions.length ? { ...current, files: [...current.files, ...additions] } : current
-                    })
-                  }}
-                  onInput={(event) => {
-                    const selected = Array.from((event.currentTarget as HTMLInputElement).files || [])
-                    if (!selected.length) return
                     setError('')
                     setEditor((current) => {
                       if (!current) return current
