@@ -257,6 +257,7 @@ function AdminProducts() {
         return
       }
       productId = data.id
+      setEditor((current) => current ? { ...current, id: data.id } : current)
     }
     if (!productId) {
       setError('The product could not be saved.')
