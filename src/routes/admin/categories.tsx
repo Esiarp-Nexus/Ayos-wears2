@@ -234,16 +234,18 @@ function AdminCategories() {
               </div>
               <div>
                 <span className="label">Category photograph</span>
-                <div className="relative mt-1">
-                  <div className="glass flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm text-muted"><ImagePlus size={17} /> Tap here to choose category image</div>
-                  <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp" disabled={busy} className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="Tap to choose category photograph" onChange={(event) => {
-                    const selected = event.currentTarget.files?.[0]
+                <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
+                  <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17} /> Select category photograph</label>
+                  <input type="file" accept="image/*" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select category photograph from your device" onChange={(event) => {
+                    const input = event.currentTarget
+                    const selected = input.files?.[0]
                     if (selected) {
                       setError('')
                       setEditor((current) => current ? { ...current, imageFile: selected } : current)
                     }
-                    event.currentTarget.value = ''
+                    input.value = ''
                   }} />
+                  <p className="mt-2 text-xs text-muted">{editor.imageFile ? "1 photograph selected — preview shown below." : "Choose an image from your phone. Its preview will appear before saving."}</p>
                 </div>
                 <div className="mt-3 aspect-[16/9] max-w-sm overflow-hidden rounded-xl border border-line bg-black/10">{imagePreview ? <img src={imagePreview} alt="Selected category photograph preview" className="h-full w-full object-cover" /> : <Photo src={editor.image} alt="Current category image" widths={[480]} sizes="100vw" ratio={16 / 9} position="top" />}</div>
                 {editor.imageFile && <p className="mt-2 text-xs text-muted">Selected: {editor.imageFile.name}</p>}
