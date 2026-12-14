@@ -23,6 +23,8 @@ function authStorageKey() {
 export function setDefaultAuthPersistence() {
   if (typeof window === 'undefined') return
   try {
+    if (rememberExpiryTimer !== undefined) window.clearTimeout(rememberExpiryTimer)
+    rememberExpiryTimer = undefined
     const key = authStorageKey()
     if (key) {
       window.localStorage.removeItem(key)
@@ -40,10 +42,19 @@ export function setCustomerAuthPersistence(rememberMe: boolean) {
   if (typeof window === 'undefined') return
   try {
     const key = authStorageKey()
+    if (rememberExpiryTimer !== undefined) window.clearTimeout(rememberExpiryTimer)
+    rememberExpiryTimer = undefined
     if (rememberMe) {
       window.sessionStorage.removeItem(key || '')
       window.localStorage.setItem(AUTH_MODE_KEY, 'remember')
-      window.localStorage.setItem(AUTH_EXPIRY_KEY, String(Date.now() + REMEMBER_DURATION_MS))
+      const expiresAt = Date.now() + REMEMBER_DURATION_MS
+      window.localStorage.setItem(AUTH_EXPIRY_KEY, String(expiresAt))
+      rememberExpiryTimer = window.setTimeout(() => {
+        if (Number(window.localStorage.getItem(AUTH_EXPIRY_KEY)) !== expiresAt) return
+        window.localStorage.removeItem(AUTH_EXPIRY_KEY)
+        window.localStorage.removeItem(AUTH_MODE_KEY)
+        void client?.auth.signOut({ scope: 'local' })
+      }, REMEMBER_DURATION_MS)
     } else {
       if (key) window.localStorage.removeItem(key)
       window.localStorage.setItem(AUTH_MODE_KEY, 'session')
@@ -101,6 +112,7 @@ const authStorage = {
 }
 
 let client: SupabaseClient | null = null
+let rememberExpiryTimer: number | undefined
 
 export function getSupabaseClient() {
   if (!isSupabaseConfigured || typeof window === 'undefined') return null
