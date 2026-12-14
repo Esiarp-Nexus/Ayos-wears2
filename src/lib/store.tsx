@@ -484,7 +484,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, message: 'Signed in in preview mode' }
     }
 
-    setCustomerAuthPersistence(rememberMe)\n    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    setCustomerAuthPersistence(rememberMe)
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { ok: false, message: error.message }
 
     const user = data.user
