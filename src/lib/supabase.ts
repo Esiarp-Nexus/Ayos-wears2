@@ -19,6 +19,22 @@ function authStorageKey() {
   }
 }
 
+/** Return authentication to the default persistent policy for administrator sign-in. */
+export function setDefaultAuthPersistence() {
+  if (typeof window === 'undefined') return
+  try {
+    const key = authStorageKey()
+    if (key) {
+      window.localStorage.removeItem(key)
+      window.sessionStorage.removeItem(key)
+    }
+    window.localStorage.removeItem(AUTH_MODE_KEY)
+    window.localStorage.removeItem(AUTH_EXPIRY_KEY)
+  } catch {
+    // Browser storage may be unavailable.
+  }
+}
+
 /** Select session-only storage or a three-day remembered customer session before sign-in. */
 export function setCustomerAuthPersistence(rememberMe: boolean) {
   if (typeof window === 'undefined') return
