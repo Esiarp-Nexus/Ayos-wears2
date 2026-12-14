@@ -1,6 +1,6 @@
 import { Link, Outlet, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { BarChart3, Boxes, Eye, LayoutGrid, LogOut, Package, Settings, ShieldCheck, Users } from 'lucide-react'
+import { BarChart3, Boxes, Eye, LayoutGrid, LogOut, Package, Settings, ShieldCheck, Users, Crown } from 'lucide-react'
 import { ThemeToggle, Wordmark } from '@/components/Brand'
 import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
 import { seo } from '@/lib/seo'
@@ -16,6 +16,7 @@ const adminNav = [
   { to: '/admin/categories', label: 'Categories', icon: LayoutGrid },
   { to: '/admin/orders', label: 'Orders', icon: Package },
   { to: '/admin/customers', label: 'Customers', icon: Users },
+  { to: '/admin/brand', label: 'Brand & Team', icon: Crown },
   { to: '/admin/administrators', label: 'Administrators', icon: ShieldCheck },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ] as const
