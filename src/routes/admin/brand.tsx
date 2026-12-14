@@ -94,8 +94,8 @@ function BrandManagement() {
     setFounder(savedFounder||f.data||emptyFounder);setMembers(t.data||[]);setLoading(false)
   }
   useEffect(()=>{void load()},[])
-  useEffect(()=>{try{sessionStorage.setItem('ayos-brand-founder-draft-v1',JSON.stringify(founder))}catch{}},[founder])
-  useEffect(()=>{try{sessionStorage.setItem('ayos-brand-team-draft-v1',JSON.stringify(draft))}catch{}},[draft])
+  useEffect(()=>{try{const {imageFile:_imageFile,...draft}=founder;sessionStorage.setItem('ayos-brand-founder-draft-v1',JSON.stringify(draft))}catch{}},[founder])
+  useEffect(()=>{try{const {imageFile:_imageFile,...savedDraft}=draft;sessionStorage.setItem('ayos-brand-team-draft-v1',JSON.stringify(savedDraft))}catch{}},[draft])
   useEffect(()=>{try{if(editing)sessionStorage.setItem(TEAM_EDITING_KEY,editing);else sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}},[editing])
   // Android can recreate this page while its system photo picker is open.
   // Persist the real File objects in IndexedDB, matching Products and Categories.
@@ -130,7 +130,7 @@ function BrandManagement() {
     const mimeType=getBrandImageMime(file)
     if(!mimeType) throw new Error('Choose a JPEG, PNG or WebP image.')
     if(file.size>8*1024*1024) throw new Error('Images must be 8 MB or smaller.')
-    const ext=file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg'
+    const ext=mimeType==='image/jpeg'?'jpg':mimeType.split('/')[1]
     const path=`brand/${folder}/${crypto.randomUUID()}.${ext}`
     const {error}=await supabase.storage.from('product-images').upload(path,file,{contentType:mimeType,cacheControl:'3600',upsert:false})
     if(error) throw error
