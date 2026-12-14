@@ -70,10 +70,10 @@ export const Route = createFileRoute('/admin/brand')({
 })
 
 function BrandManagement() {
-  const [founder,setFounder]=useState<Founder>(()=>{try{return JSON.parse(sessionStorage.getItem('ayos-brand-founder-draft-v1')||'null')||emptyFounder}catch{return emptyFounder}})
+  const [founder,setFounder]=useState<Founder>(()=>{if(typeof window==='undefined')return emptyFounder;try{return JSON.parse(sessionStorage.getItem('ayos-brand-founder-draft-v1')||'null')||emptyFounder}catch{return emptyFounder}})
   const [members,setMembers]=useState<Member[]>([])
-  const [draft,setDraft]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('ayos-brand-team-draft-v1')||'null')||{...emptyMember}}catch{return {...emptyMember}}})
-  const [editing,setEditing]=useState<string|null>(()=>{try{return sessionStorage.getItem(TEAM_EDITING_KEY)}catch{return null}})
+  const [draft,setDraft]=useState(()=>{if(typeof window==='undefined')return {...emptyMember};try{return JSON.parse(sessionStorage.getItem('ayos-brand-team-draft-v1')||'null')||{...emptyMember}}catch{return {...emptyMember}}})
+  const [editing,setEditing]=useState<string|null>(()=>{if(typeof window==='undefined')return null;try{return sessionStorage.getItem(TEAM_EDITING_KEY)}catch{return null}})
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
