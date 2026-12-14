@@ -298,10 +298,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           },
         }))
 
-        const { data: cartRows } = await supabase
-          .from('cart_items')
-          .select('product_id, quantity, size, style')
-          .eq('customer_id', session.user.id)
+        const [{ data: cartRows }, { data: wishlistRows }] = await Promise.all([
+          supabase.from('cart_items').select('product_id, quantity, size, style').eq('customer_id', session.user.id),
+          supabase.from('wishlist_items').select('product_id').eq('customer_id', session.user.id),
+        ])
         if (active) {
           setState((s) => ({
             ...s,
@@ -312,6 +312,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ...(row.size ? { size: row.size } : {}),
               ...(row.style ? { style: row.style } : {}),
             })),
+            wishlist: (wishlistRows || []).map((row) => row.product_id),
           }))
         }
 
@@ -419,6 +420,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (error) console.error('Failed to persist the customer cart:', error)
     })()
   }, [state.cart, state.customer?.id, hydrated])
+
+  useEffect(() => {
+    if (!hydrated || !state.customer?.id) return
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+    const customerId = state.customer.id
+    void (async () => {
+      const { error: deleteError } = await supabase.from('wishlist_items').delete().eq('customer_id', customerId)
+      if (deleteError) {
+        console.error('Failed to replace the customer wishlist:', deleteError)
+        return
+      }
+      if (!state.wishlist.length) return
+      const { error } = await supabase.from('wishlist_items').insert(
+        state.wishlist.map((productId) => ({ customer_id: customerId, product_id: productId })),
+      )
+      if (error) console.error('Failed to persist the customer wishlist:', error)
+    })()
+  }, [state.wishlist, state.customer?.id, hydrated])
 
   const notify = useCallback((message: string, tone: Toast['tone'] = 'success') => {
     const id = ++toastId.current
