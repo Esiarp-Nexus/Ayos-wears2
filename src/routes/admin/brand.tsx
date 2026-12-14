@@ -10,6 +10,53 @@ type Member = { id: string; full_name: string; position: string; biography: stri
 const emptyFounder: Founder = { full_name: '', title: 'Founder & Creative Director', biography: '', vision: '', image_url: '' }
 const emptyMember = { full_name: '', position: '', biography: '', image_url: '', sort_order: 0, published: true }
 
+const BRAND_FILES_DB = 'ayos-wears-admin-files'
+const BRAND_FILES_STORE = 'drafts'
+const FOUNDER_FILE_KEY = 'selected-founder-file'
+const TEAM_FILE_KEY = 'selected-team-file'
+
+function openBrandFilesDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(BRAND_FILES_DB, 1)
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(BRAND_FILES_STORE)) request.result.createObjectStore(BRAND_FILES_STORE)
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error || new Error('Could not open local image storage.'))
+  })
+}
+async function saveBrandFile(key: string, file: File) {
+  const db = await openBrandFilesDb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(BRAND_FILES_STORE, 'readwrite')
+    tx.objectStore(BRAND_FILES_STORE).put(file, key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error('Could not preserve selected photograph.'))
+    tx.onabort = () => reject(tx.error || new Error('Saving selected photograph was interrupted.'))
+  })
+  db.close()
+}
+async function loadBrandFile(key: string): Promise<File | null> {
+  const db = await openBrandFilesDb()
+  const file = await new Promise<File | null>((resolve, reject) => {
+    const request = db.transaction(BRAND_FILES_STORE, 'readonly').objectStore(BRAND_FILES_STORE).get(key)
+    request.onsuccess = () => resolve(request.result instanceof Blob ? request.result as File : null)
+    request.onerror = () => reject(request.error || new Error('Could not restore selected photograph.'))
+  })
+  db.close()
+  return file
+}
+async function clearBrandFile(key: string) {
+  const db = await openBrandFilesDb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(BRAND_FILES_STORE, 'readwrite')
+    tx.objectStore(BRAND_FILES_STORE).delete(key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error('Could not clear saved photograph.'))
+  })
+  db.close()
+}
+
 export const Route = createFileRoute('/admin/brand')({
   head: () => seo({ title: 'Brand & Team Management', description: 'Manage the AYO’S WEARS founder story and team profiles.', path: '/admin/brand', noindex: true }),
   component: BrandManagement,
@@ -24,6 +71,10 @@ function BrandManagement() {
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
   const [error,setError]=useState('')
+  const [founderPhoto,setFounderPhoto]=useState<File|null>(null)
+  const [memberPhoto,setMemberPhoto]=useState<File|null>(null)
+  const [founderPreview,setFounderPreview]=useState('')
+  const [memberPreview,setMemberPreview]=useState('')
   const supabase=getSupabaseClient()
 
   async function load(){
@@ -36,6 +87,33 @@ function BrandManagement() {
     setFounder(f.data||emptyFounder);setMembers(t.data||[]);setLoading(false)
   }
   useEffect(()=>{void load()},[])
+  // Android can recreate this page while its system photo picker is open.
+  // Persist the real File objects in IndexedDB, matching Products and Categories.
+  useEffect(()=>{
+    let active=true
+    void Promise.all([loadBrandFile(FOUNDER_FILE_KEY),loadBrandFile(TEAM_FILE_KEY)]).then(([founderFile,teamFile])=>{
+      if(!active)return
+      if(founderFile?.size){setFounderPhoto(founderFile);setFounderPreview(URL.createObjectURL(founderFile))}
+      if(teamFile?.size){setMemberPhoto(teamFile);setMemberPreview(URL.createObjectURL(teamFile))}
+    }).catch(()=>{})
+    return ()=>{active=false}
+  },[])
+  useEffect(()=>()=>{if(founderPreview)URL.revokeObjectURL(founderPreview)},[founderPreview])
+  useEffect(()=>()=>{if(memberPreview)URL.revokeObjectURL(memberPreview)},[memberPreview])
+
+  function choosePhoto(file:File|null,kind:'founder'|'team'){
+    if(!file)return
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){
+      setError('Choose a JPEG, PNG or WebP image smaller than 8 MB.')
+      return
+    }
+    setError('')
+    const key=kind==='founder'?FOUNDER_FILE_KEY:TEAM_FILE_KEY
+    const preview=URL.createObjectURL(file)
+    if(kind==='founder'){setFounderPhoto(file);setFounderPreview(preview)}
+    else{setMemberPhoto(file);setMemberPreview(preview)}
+    void saveBrandFile(key,file).catch(()=>setError('The preview is ready, but this phone could not preserve the selected file. Keep this page open until the profile is saved.'))
+  }
 
   async function upload(file:File,folder:'founder'|'team'){
     if(!supabase) throw new Error('Supabase is unavailable.')
@@ -54,12 +132,11 @@ function BrandManagement() {
     setBusy(true);setError('');setMessage('')
     try{
       let image_url=founder.image_url
-      const file=form.get('photo')
-      if(file instanceof File&&file.size) image_url=await upload(file,'founder')
+      if(founderPhoto) image_url=await upload(founderPhoto,'founder')
       const next={full_name:String(form.get('full_name')||'').trim(),title:String(form.get('title')||'').trim(),biography:String(form.get('biography')||'').trim(),vision:String(form.get('vision')||'').trim(),image_url}
       const {error}=await supabase.from('brand_founder').upsert({id:1,...next,updated_at:new Date().toISOString()})
       if(error)throw error
-      setFounder(next);setMessage('Founder profile saved.')
+      setFounder(next);setFounderPhoto(null);setFounderPreview('');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
     }catch(cause){setError(cause instanceof Error?cause.message:'Founder profile could not be saved.')}
     finally{setBusy(false)}
   }
@@ -70,15 +147,14 @@ function BrandManagement() {
     setBusy(true);setError('');setMessage('')
     try{
       let image_url=draft.image_url
-      const file=form.get('photo')
-      if(file instanceof File&&file.size) image_url=await upload(file,'team')
+      if(memberPhoto) image_url=await upload(memberPhoto,'team')
       const values={full_name:String(form.get('full_name')||'').trim(),position:String(form.get('position')||'').trim(),biography:String(form.get('biography')||'').trim(),image_url,sort_order:Number(form.get('sort_order')||0),published:form.get('published')==='on',updated_at:new Date().toISOString()}
       if(!values.full_name)throw new Error('Enter the team member name.')
       const result=editing
         ? await supabase.from('team_members').update(values).eq('id',editing)
         : await supabase.from('team_members').insert(values)
       if(result.error)throw result.error
-      setDraft({...emptyMember});setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
+      setDraft({...emptyMember});setMemberPhoto(null);setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
       await load()
     }catch(cause){setError(cause instanceof Error?cause.message:'Team member could not be saved.')}
     finally{setBusy(false)}
@@ -106,11 +182,11 @@ function BrandManagement() {
     {loading?<div className="glass p-10 text-center text-sm text-muted">Loading brand profiles…</div>:<>
       <section className="glass p-5 sm:p-7"><div className="mb-5"><p className="eyebrow">Leadership</p><h2 className="display mt-1 text-3xl">Founder profile</h2></div>
         <form onSubmit={saveFounder} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="founder-name" name="full_name" defaultValue={founder.full_name}/><Field label="Title" id="founder-title" name="title" defaultValue={founder.title}/></div>
-          <label className="block"><span className="label">Founder biography</span><textarea name="biography" defaultValue={founder.biography} rows={5} className="field min-h-32 resize-y"/></label>
-          <label className="block"><span className="label">Founder vision / signature message</span><textarea name="vision" defaultValue={founder.vision} rows={3} className="field min-h-24 resize-y"/></label>
-          <label className="block"><span className="label">Portrait photograph</span><input name="photo" type="file" accept="image/*" className="field !h-auto py-3"/><span className="mt-1 block text-xs text-muted">JPG, PNG or WebP · Maximum 8 MB</span></label>
-          {founder.image_url&&<img src={founder.image_url} alt="Current founder portrait" className="h-36 w-28 rounded-xl object-cover"/>}
+          <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="founder-name" name="full_name" value={founder.full_name} onChange={v=>setFounder(f=>({...f,full_name:v}))}/><Field label="Title" id="founder-title" name="title" value={founder.title} onChange={v=>setFounder(f=>({...f,title:v}))}/></div>
+          <label className="block"><span className="label">Founder biography</span><textarea name="biography" value={founder.biography} onChange={e=>setFounder(f=>({...f,biography:e.target.value}))} rows={5} className="field min-h-32 resize-y"/></label>
+          <label className="block"><span className="label">Founder vision / signature message</span><textarea name="vision" value={founder.vision} onChange={e=>setFounder(f=>({...f,vision:e.target.value}))} rows={3} className="field min-h-24 resize-y"/></label>
+          <label className="block"><span className="label">Portrait photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={e=>choosePhoto(e.currentTarget.files?.[0]||null,'founder')}/><span className="mt-1 block text-xs text-muted">JPG, PNG or WebP · Maximum 8 MB</span></label>
+          {(founderPreview||founder.image_url)&&<img src={founderPreview||founder.image_url} alt="Founder portrait preview" className="h-36 w-28 rounded-xl object-cover"/>}{founderPhoto&&<p className="text-xs text-muted">Selected: {founderPhoto.name}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Save size={17}/>} Save founder profile</button>
         </form>
       </section>
@@ -121,10 +197,10 @@ function BrandManagement() {
         <form onSubmit={saveMember} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="member-name" name="full_name" value={draft.full_name} onChange={v=>setDraft(d=>({...d,full_name:v}))} required/><Field label="Position / specialty" id="member-position" name="position" value={draft.position} onChange={v=>setDraft(d=>({...d,position:v}))}/></div>
           <label className="block"><span className="label">Short biography</span><textarea name="biography" value={draft.biography} onChange={e=>setDraft(d=>({...d,biography:e.target.value}))} rows={4} className="field min-h-28 resize-y"/></label>
-          <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="label">Profile photograph</span><input name="photo" type="file" accept="image/*" className="field !h-auto py-3"/><span className="mt-1 block text-xs text-muted">Maximum 8 MB</span></label><Field label="Display order" id="member-order" name="sort_order" type="number" value={String(draft.sort_order)} onChange={v=>setDraft(d=>({...d,sort_order:Number(v)||0}))}/></div>
-          {draft.image_url&&<img src={draft.image_url} alt="Current team member portrait" className="h-32 w-24 rounded-xl object-cover"/>}
+          <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="label">Profile photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={e=>choosePhoto(e.currentTarget.files?.[0]||null,'team')}/><span className="mt-1 block text-xs text-muted">Maximum 8 MB</span></label><Field label="Display order" id="member-order" name="sort_order" type="number" value={String(draft.sort_order)} onChange={v=>setDraft(d=>({...d,sort_order:Number(v)||0}))}/></div>
+          {(memberPreview||draft.image_url)&&<img src={memberPreview||draft.image_url} alt="Team member portrait preview" className="h-32 w-24 rounded-xl object-cover"/>}{memberPhoto&&<p className="text-xs text-muted">Selected: {memberPhoto.name}</p>}
           <label className="flex items-center gap-2 text-sm"><input name="published" type="checkbox" checked={draft.published} onChange={e=>setDraft(d=>({...d,published:e.target.checked}))} className="h-4 w-4 accent-[var(--accent)]"/> Publish this profile publicly</label>
-          <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Plus size={17}/>} {editing?'Save changes':'Add team member'}</button>{editing&&<button type="button" className="btn btn-glass" onClick={()=>{setEditing(null);setDraft({...emptyMember})}}>Cancel edit</button>}</div>
+          <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Plus size={17}/>} {editing?'Save changes':'Add team member'}</button>{editing&&<button type="button" className="btn btn-glass" onClick={()=>{setEditing(null);setDraft({...emptyMember});setMemberPhoto(null);setMemberPreview('');void clearBrandFile(TEAM_FILE_KEY)}}>Cancel edit</button>}</div>
         </form>
       </section>
     </>}
