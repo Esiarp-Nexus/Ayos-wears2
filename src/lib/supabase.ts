@@ -56,7 +56,10 @@ export function setCustomerAuthPersistence(rememberMe: boolean) {
         void client?.auth.signOut({ scope: 'local' })
       }, REMEMBER_DURATION_MS)
     } else {
-      if (key) window.localStorage.removeItem(key)
+      if (key) {
+        window.localStorage.removeItem(key)
+        window.sessionStorage.removeItem(key)
+      }
       window.localStorage.setItem(AUTH_MODE_KEY, 'session')
       window.localStorage.removeItem(AUTH_EXPIRY_KEY)
     }
