@@ -147,8 +147,8 @@ function AdminLayout() {
         </header>
         <main className="mx-auto max-w-7xl"><Outlet /></main>
       </div>
-      <nav className="glass glass-strong fixed inset-x-3 bottom-3 z-50 grid grid-cols-5 rounded-[1.4rem] p-1 lg:hidden" aria-label="Administrator mobile">
-        {adminNav.slice(0, 5).map((item) => (
+      <nav className="glass glass-strong fixed inset-x-3 bottom-3 z-50 grid grid-cols-6 rounded-[1.4rem] p-1 lg:hidden" aria-label="Administrator mobile">
+        {adminNav.slice(0, 6).map((item) => (
           <Link key={item.to} to={item.to} activeOptions={{ exact: item.to === '/admin' }} className="flex flex-col items-center gap-1 rounded-xl py-2 text-[0.64rem] text-muted data-[status=active]:text-accent">
             <item.icon size={18} /> {item.label}
           </Link>
