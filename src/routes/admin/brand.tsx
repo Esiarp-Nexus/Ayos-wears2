@@ -213,7 +213,7 @@ function BrandManagement() {
     {loading?<div className="glass p-10 text-center text-sm text-muted">Loading brand profiles…</div>:<>
       <section className="glass p-5 sm:p-7"><div className="mb-5"><p className="eyebrow">Leadership</p><h2 className="display mt-1 text-3xl">Founder profile</h2></div>
         <form onSubmit={saveFounder} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="founder-name" name="full_name" value={founder.full_name} onChange={v=>setFounder(f=>({...f,full_name:v}))}/><Field label="Title" id="founder-title" name="title" value={founder.title} onChange={v=>setFounder(f=>({...f,title:v}))}/></div>
+          <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="founder-name" name="full_name" value={founder.full_name} onChange={event=>setFounder(f=>({...f,full_name:event.currentTarget.value}))}/><Field label="Title" id="founder-title" name="title" value={founder.title} onChange={event=>setFounder(f=>({...f,title:event.currentTarget.value}))}/></div>
           <label className="block"><span className="label">Founder biography</span><textarea name="biography" value={founder.biography} onChange={e=>setFounder(f=>({...f,biography:e.target.value}))} rows={5} className="field min-h-32 resize-y"/></label>
           <label className="block"><span className="label">Founder vision / signature message</span><textarea name="vision" value={founder.vision} onChange={e=>setFounder(f=>({...f,vision:e.target.value}))} rows={3} className="field min-h-24 resize-y"/></label>
           <div>
@@ -234,7 +234,7 @@ function BrandManagement() {
       </section>
       <section className="glass p-5 sm:p-7"><div className="mb-5"><p className="eyebrow">{editing?'Update profile':'Grow the team story'}</p><h2 className="display mt-1 text-3xl">{editing?'Edit team member':'Add a team member'}</h2></div>
         <form onSubmit={saveMember} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="member-name" name="full_name" value={draft.full_name} onChange={v=>setDraft(d=>({...d,full_name:v}))} required/><Field label="Position / specialty" id="member-position" name="position" value={draft.position} onChange={v=>setDraft(d=>({...d,position:v}))}/></div>
+          <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="member-name" name="full_name" value={draft.full_name} onChange={event=>setDraft(d=>({...d,full_name:event.currentTarget.value}))} required/><Field label="Position / specialty" id="member-position" name="position" value={draft.position} onChange={event=>setDraft(d=>({...d,position:event.currentTarget.value}))}/></div>
           <label className="block"><span className="label">Short biography</span><textarea name="biography" value={draft.biography} onChange={e=>setDraft(d=>({...d,biography:e.target.value}))} rows={4} className="field min-h-28 resize-y"/></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
