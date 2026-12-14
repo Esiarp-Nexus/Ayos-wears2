@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { KeyRound, Loader2, ShieldCheck } from 'lucide-react'
 import { AuthShell, Field } from '@/components/AuthShell'
 import { seo } from '@/lib/seo'
-import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
+import { getSupabaseClient, isPreviewMode, isSupabaseConfigured, setDefaultAuthPersistence } from '@/lib/supabase'
 
 export const Route = createFileRoute('/admin/login')({
   head: () => seo({ title: 'Administrator Login', description: "Secure administrator access for AYO'S WEARS.", path: '/admin/login', noindex: true }),
@@ -42,6 +42,7 @@ function AdminLogin() {
       return
     }
 
+    setDefaultAuthPersistence()
     const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password })
     if (signInError) {
       setBusy(false)
