@@ -63,9 +63,9 @@ export const Route = createFileRoute('/admin/brand')({
 })
 
 function BrandManagement() {
-  const [founder,setFounder]=useState<Founder>(emptyFounder)
+  const [founder,setFounder]=useState<Founder>(()=>{try{return JSON.parse(sessionStorage.getItem('ayos-brand-founder-draft-v1')||'null')||emptyFounder}catch{return emptyFounder}})
   const [members,setMembers]=useState<Member[]>([])
-  const [draft,setDraft]=useState({...emptyMember})
+  const [draft,setDraft]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('ayos-brand-team-draft-v1')||'null')||{...emptyMember}}catch{return {...emptyMember}}})
   const [editing,setEditing]=useState<string|null>(null)
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(true)
@@ -84,9 +84,13 @@ function BrandManagement() {
       supabase.from('team_members').select('id,full_name,position,biography,image_url,sort_order,published').order('sort_order').order('created_at')
     ])
     if(f.error||t.error){setError('Brand profiles could not be loaded.');setLoading(false);return}
-    setFounder(f.data||emptyFounder);setMembers(t.data||[]);setLoading(false)
+    let savedFounder:Founder|null=null
+    try{savedFounder=JSON.parse(sessionStorage.getItem('ayos-brand-founder-draft-v1')||'null')}catch{}
+    setFounder(savedFounder||f.data||emptyFounder);setMembers(t.data||[]);setLoading(false)
   }
   useEffect(()=>{void load()},[])
+  useEffect(()=>{try{sessionStorage.setItem('ayos-brand-founder-draft-v1',JSON.stringify(founder))}catch{}},[founder])
+  useEffect(()=>{try{sessionStorage.setItem('ayos-brand-team-draft-v1',JSON.stringify(draft))}catch{}},[draft])
   // Android can recreate this page while its system photo picker is open.
   // Persist the real File objects in IndexedDB, matching Products and Categories.
   useEffect(()=>{
@@ -136,7 +140,7 @@ function BrandManagement() {
       const next={full_name:String(form.get('full_name')||'').trim(),title:String(form.get('title')||'').trim(),biography:String(form.get('biography')||'').trim(),vision:String(form.get('vision')||'').trim(),image_url}
       const {error}=await supabase.from('brand_founder').upsert({id:1,...next,updated_at:new Date().toISOString()})
       if(error)throw error
-      setFounder(next);setFounderPhoto(null);setFounderPreview('');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
+      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}setFounderPhoto(null);setFounderPreview('');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
     }catch(cause){setError(cause instanceof Error?cause.message:'Founder profile could not be saved.')}
     finally{setBusy(false)}
   }
@@ -154,7 +158,7 @@ function BrandManagement() {
         ? await supabase.from('team_members').update(values).eq('id',editing)
         : await supabase.from('team_members').insert(values)
       if(result.error)throw result.error
-      setDraft({...emptyMember});setMemberPhoto(null);setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
+      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1')}catch{}setMemberPhoto(null);setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
       await load()
     }catch(cause){setError(cause instanceof Error?cause.message:'Team member could not be saved.')}
     finally{setBusy(false)}
