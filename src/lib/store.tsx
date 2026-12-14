@@ -11,7 +11,7 @@ import {
   type Notification,
   type Product,
 } from '@/data/fixtures'
-import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
+import { getSupabaseClient, isPreviewMode, isSupabaseConfigured, setCustomerAuthPersistence } from '@/lib/supabase'
 import { authRedirectUrl } from '@/lib/seo'
 
 export interface CartLine {
@@ -84,7 +84,7 @@ interface StoreValue extends PersistedState {
   removeLine: (key: string) => void
   clearCart: () => void
   toggleWishlist: (productId: string) => void
-  signIn: (email: string, password: string) => Promise<AuthResult>
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
   register: (customer: { name: string; email: string; phone: string; password: string }) => Promise<AuthResult>
   resetPassword: (email: string) => Promise<AuthResult>
   updatePassword: (password: string) => Promise<AuthResult>
@@ -463,7 +463,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
-  const signIn: StoreValue['signIn'] = useCallback(async (email, password) => {
+  const signIn: StoreValue['signIn'] = useCallback(async (email, password, rememberMe = false) => {
     const supabase = getSupabaseClient()
     if (!supabase) {
       if (!isPreviewMode) return { ok: false, message: 'Customer accounts are unavailable. Configure Supabase before signing in.' }
@@ -484,7 +484,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, message: 'Signed in in preview mode' }
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    setCustomerAuthPersistence(rememberMe)\n    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { ok: false, message: error.message }
 
     const user = data.user
