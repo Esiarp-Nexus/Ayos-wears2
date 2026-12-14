@@ -5,10 +5,10 @@ import { Field } from '@/components/AuthShell'
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
 import { seo } from '@/lib/seo'
 
-type Founder = { full_name: string; title: string; biography: string; vision: string; image_url: string }
-type Member = { id: string; full_name: string; position: string; biography: string; image_url: string; sort_order: number; published: boolean }
+type Founder = { full_name: string; title: string; biography: string; vision: string; image_url: string; imageFile?: File }
+type Member = { id: string; full_name: string; position: string; biography: string; image_url: string; sort_order: number; published: boolean; imageFile?: File }
 const emptyFounder: Founder = { full_name: '', title: 'Founder & Creative Director', biography: '', vision: '', image_url: '' }
-const emptyMember = { full_name: '', position: '', biography: '', image_url: '', sort_order: 0, published: true }
+const emptyMember: Omit<Member, 'id'> = { full_name: '', position: '', biography: '', image_url: '', sort_order: 0, published: true }
 
 const BRAND_FILES_DB = 'ayos-wears-admin-files'
 const BRAND_FILES_STORE = 'drafts'
@@ -78,8 +78,6 @@ function BrandManagement() {
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
   const [error,setError]=useState('')
-  const [founderPhoto,setFounderPhoto]=useState<File|null>(null)
-  const [memberPhoto,setMemberPhoto]=useState<File|null>(null)
   const [founderPreview,setFounderPreview]=useState('')
   const [memberPreview,setMemberPreview]=useState('')
   const supabase=getSupabaseClient()
@@ -105,8 +103,8 @@ function BrandManagement() {
     let active=true
     void Promise.all([loadBrandFile(FOUNDER_FILE_KEY),loadBrandFile(TEAM_FILE_KEY)]).then(([founderFile,teamFile])=>{
       if(!active)return
-      if(founderFile?.size){setFounderPhoto(founderFile);setFounderPreview(URL.createObjectURL(founderFile))}
-      if(teamFile?.size){setMemberPhoto(teamFile);setMemberPreview(URL.createObjectURL(teamFile))}
+      if(founderFile?.size){setFounder(f=>({...f,imageFile:founderFile}));setFounderPreview(URL.createObjectURL(founderFile))}
+      if(teamFile?.size){setDraft(d=>({...d,imageFile:teamFile}));setMemberPreview(URL.createObjectURL(teamFile))}
     }).catch(()=>{})
     return ()=>{active=false}
   },[])
@@ -122,8 +120,8 @@ function BrandManagement() {
     setError('')
     const key=kind==='founder'?FOUNDER_FILE_KEY:TEAM_FILE_KEY
     const preview=URL.createObjectURL(file)
-    if(kind==='founder'){setFounderPhoto(file);setFounderPreview(preview)}
-    else{setMemberPhoto(file);setMemberPreview(preview)}
+    if(kind==='founder'){setFounder(f=>({...f,imageFile:file}));setFounderPreview(preview)}
+    else{setDraft(d=>({...d,imageFile:file}));setMemberPreview(preview)}
     void saveBrandFile(key,file).catch(()=>setError('The preview is ready, but this phone could not preserve the selected file. Keep this page open until the profile is saved.'))
   }
 
@@ -141,33 +139,31 @@ function BrandManagement() {
 
   async function saveFounder(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase)return
-    const form=new FormData(event.currentTarget)
     setBusy(true);setError('');setMessage('')
     try{
       let image_url=founder.image_url
-      if(founderPhoto) image_url=await upload(founderPhoto,'founder')
-      const next={full_name:String(form.get('full_name')||'').trim(),title:String(form.get('title')||'').trim(),biography:String(form.get('biography')||'').trim(),vision:String(form.get('vision')||'').trim(),image_url}
+      if(founder.imageFile) image_url=await upload(founder.imageFile,'founder')
+      const next={full_name:founder.full_name.trim(),title:founder.title.trim(),biography:founder.biography.trim(),vision:founder.vision.trim(),image_url}
       const {error}=await supabase.from('brand_founder').upsert({id:1,...next,updated_at:new Date().toISOString()})
       if(error)throw error
-      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}setFounderPhoto(null);setFounderPreview('');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
+      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}setFounderPreview('');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
     }catch(cause){setError(cause instanceof Error?cause.message:'Founder profile could not be saved.')}
     finally{setBusy(false)}
   }
 
   async function saveMember(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase)return
-    const form=new FormData(event.currentTarget)
     setBusy(true);setError('');setMessage('')
     try{
       let image_url=draft.image_url
-      if(memberPhoto) image_url=await upload(memberPhoto,'team')
-      const values={full_name:String(form.get('full_name')||'').trim(),position:String(form.get('position')||'').trim(),biography:String(form.get('biography')||'').trim(),image_url,sort_order:Number(form.get('sort_order')||0),published:form.get('published')==='on',updated_at:new Date().toISOString()}
+      if(draft.imageFile) image_url=await upload(draft.imageFile,'team')
+      const values={full_name:draft.full_name.trim(),position:draft.position.trim(),biography:draft.biography.trim(),image_url,sort_order:Number(draft.sort_order||0),published:draft.published,updated_at:new Date().toISOString()}
       if(!values.full_name)throw new Error('Enter the team member name.')
       const result=editing
         ? await supabase.from('team_members').update(values).eq('id',editing)
         : await supabase.from('team_members').insert(values)
       if(result.error)throw result.error
-      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}setMemberPhoto(null);setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
+      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
       await load()
     }catch(cause){setError(cause instanceof Error?cause.message:'Team member could not be saved.')}
     finally{setBusy(false)}
@@ -198,8 +194,8 @@ function BrandManagement() {
           <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="founder-name" name="full_name" value={founder.full_name} onChange={v=>setFounder(f=>({...f,full_name:v}))}/><Field label="Title" id="founder-title" name="title" value={founder.title} onChange={v=>setFounder(f=>({...f,title:v}))}/></div>
           <label className="block"><span className="label">Founder biography</span><textarea name="biography" value={founder.biography} onChange={e=>setFounder(f=>({...f,biography:e.target.value}))} rows={5} className="field min-h-32 resize-y"/></label>
           <label className="block"><span className="label">Founder vision / signature message</span><textarea name="vision" value={founder.vision} onChange={e=>setFounder(f=>({...f,vision:e.target.value}))} rows={3} className="field min-h-24 resize-y"/></label>
-          <label className="block"><span className="label">Portrait photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={e=>choosePhoto(e.currentTarget.files?.[0]||null,'founder')}/><span className="mt-1 block text-xs text-muted">JPG, PNG or WebP · Maximum 8 MB</span></label>
-          {(founderPreview||founder.image_url)&&<img src={founderPreview||founder.image_url} alt="Founder portrait preview" className="h-36 w-28 rounded-xl object-cover"/>}{founderPhoto&&<p className="text-xs text-muted">Selected: {founderPhoto.name}</p>}
+          <label className="block"><span className="label">Portrait photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={(event)=>{const selected=event.currentTarget.files?.[0];if(!selected){setError('Your phone returned no image to the page. Reopen the picker and choose an image file.');return}if(!getBrandImageMime(selected)||selected.size>8*1024*1024){setError('Choose a JPEG, PNG or WebP image smaller than 8 MB.');return}setError('');choosePhoto(selected,'founder')}}/><span className="mt-1 block text-xs text-muted">JPG, PNG or WebP · Maximum 8 MB</span></label>
+          {(founderPreview||founder.image_url)&&<img src={founderPreview||founder.image_url} alt="Founder portrait preview" className="h-36 w-28 rounded-xl object-cover"/>}{founder.imageFile&&<p className="text-xs text-muted">The app received: {founder.imageFile.name}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Save size={17}/>} Save founder profile</button>
         </form>
       </section>
@@ -210,10 +206,10 @@ function BrandManagement() {
         <form onSubmit={saveMember} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="member-name" name="full_name" value={draft.full_name} onChange={v=>setDraft(d=>({...d,full_name:v}))} required/><Field label="Position / specialty" id="member-position" name="position" value={draft.position} onChange={v=>setDraft(d=>({...d,position:v}))}/></div>
           <label className="block"><span className="label">Short biography</span><textarea name="biography" value={draft.biography} onChange={e=>setDraft(d=>({...d,biography:e.target.value}))} rows={4} className="field min-h-28 resize-y"/></label>
-          <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="label">Profile photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={e=>choosePhoto(e.currentTarget.files?.[0]||null,'team')}/><span className="mt-1 block text-xs text-muted">Maximum 8 MB</span></label><Field label="Display order" id="member-order" name="sort_order" type="number" value={String(draft.sort_order)} onChange={v=>setDraft(d=>({...d,sort_order:Number(v)||0}))}/></div>
-          {(memberPreview||draft.image_url)&&<img src={memberPreview||draft.image_url} alt="Team member portrait preview" className="h-32 w-24 rounded-xl object-cover"/>}{memberPhoto&&<p className="text-xs text-muted">Selected: {memberPhoto.name}</p>}
+          <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="label">Profile photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={(event)=>{const selected=event.currentTarget.files?.[0];if(!selected){setError('Your phone returned no image to the page. Reopen the picker and choose an image file.');return}if(!getBrandImageMime(selected)||selected.size>8*1024*1024){setError('Choose a JPEG, PNG or WebP image smaller than 8 MB.');return}setError('');choosePhoto(selected,'team')}}/><span className="mt-1 block text-xs text-muted">Maximum 8 MB</span></label><Field label="Display order" id="member-order" name="sort_order" type="number" value={String(draft.sort_order)} onChange={v=>setDraft(d=>({...d,sort_order:Number(v)||0}))}/></div>
+          {(memberPreview||draft.image_url)&&<img src={memberPreview||draft.image_url} alt="Team member portrait preview" className="h-32 w-24 rounded-xl object-cover"/>}{draft.imageFile&&<p className="text-xs text-muted">The app received: {draft.imageFile.name}</p>}
           <label className="flex items-center gap-2 text-sm"><input name="published" type="checkbox" checked={draft.published} onChange={e=>setDraft(d=>({...d,published:e.target.checked}))} className="h-4 w-4 accent-[var(--accent)]"/> Publish this profile publicly</label>
-          <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Plus size={17}/>} {editing?'Save changes':'Add team member'}</button>{editing&&<button type="button" className="btn btn-glass" onClick={()=>{setEditing(null);try{sessionStorage.removeItem(TEAM_EDITING_KEY);sessionStorage.removeItem('ayos-brand-team-draft-v1')}catch{}setDraft({...emptyMember});setMemberPhoto(null);setMemberPreview('');void clearBrandFile(TEAM_FILE_KEY)}}>Cancel edit</button>}</div>
+          <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Plus size={17}/>} {editing?'Save changes':'Add team member'}</button>{editing&&<button type="button" className="btn btn-glass" onClick={()=>{setEditing(null);try{sessionStorage.removeItem(TEAM_EDITING_KEY);sessionStorage.removeItem('ayos-brand-team-draft-v1')}catch{}setDraft({...emptyMember});setMemberPreview('');void clearBrandFile(TEAM_FILE_KEY)}}>Cancel edit</button>}</div>
         </form>
       </section>
     </>}
