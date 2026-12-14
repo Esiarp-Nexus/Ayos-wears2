@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Field } from '@/components/AuthShell'
+import { Link } from '@tanstack/react-router'
+import { Users } from 'lucide-react'
 import { seo } from '@/lib/seo'
 import { storeSettings } from '@/data/fixtures'
 import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
@@ -85,6 +87,7 @@ function AdminSettings() {
   return (
     <div>
       <header><p className="eyebrow">Configuration</p><h1 className="display mt-2 text-5xl">Settings</h1></header>
+      <Link to="/admin/brand" className="glass glass-hover mt-6 flex items-center gap-3 p-4"><span className="icon-btn"><Users size={18}/></span><span className="flex-1"><span className="block font-semibold">Founder & Team Profiles</span><span className="mt-1 block text-xs text-muted">Manage the public founder story and team members.</span></span><span className="text-accent">Manage →</span></Link>
       <form key={JSON.stringify(values)} onSubmit={submit} className="glass mt-6 p-5 sm:p-7">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Store name" id="storeName" defaultValue={values.storeName} />

@@ -34,6 +34,7 @@ function CustomerAuth() {
     const f = new FormData(e.currentTarget)
     const email = String(f.get('email') ?? '').trim()
     const password = String(f.get('password') ?? '')
+    const rememberMe = f.get('rememberMe') === 'on'
     if (mode === 'forgot') {
       if (!email) {
         setBusy(false)
@@ -69,7 +70,7 @@ function CustomerAuth() {
       }
       notify(`Welcome to AYO'S WEARS, ${name.split(' ')[0]}`)
     } else {
-      const result = await signIn(email, password)
+      const result = await signIn(email, password, rememberMe)
       setBusy(false)
       if (!result.ok) return setError(result.message)
       notify('Signed in')
@@ -84,7 +85,7 @@ function CustomerAuth() {
   }
 
   return (
-    <AuthShell image="/img/women-iro.png" imageAlt="Woman in a navy lace iro and buba by AYO'S WEARS" quote="Tailored to you, worn with pride.">
+    <AuthShell image="/img/senator-navy.png" imageAlt="A refined midnight navy Nigerian menswear look by AYO'S WEARS" quote="Tailored with purpose. Worn with distinction.">
       <div className="glass glass-strong animate-rise p-6 sm:p-8">
         {mode !== 'forgot' && (
           <div className="mb-7 grid grid-cols-2 gap-1 rounded-full border border-line p-1" role="tablist" aria-label="Account access">
@@ -123,6 +124,15 @@ function CustomerAuth() {
             {mode === 'register' && <Field label="Full name" id="name" autoComplete="name" placeholder="Adaeze Okafor" required />}
             <Field label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" required />
             {mode === 'register' && <Field label="Phone number" id="phone" type="tel" autoComplete="tel" placeholder="+234 803 123 4567" required />}
+            {mode === 'signin' && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-3 py-3">
+                <input name="rememberMe" type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" />
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold">Remember me</span>
+                  <span className="mt-0.5 block text-xs text-muted">Keep me signed in for up to 3 days on this device.</span>
+                </span>
+              </label>
+            )}
             {mode !== 'forgot' && (
               <div>
                 <div className="flex items-center justify-between">

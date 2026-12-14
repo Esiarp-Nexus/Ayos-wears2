@@ -11,7 +11,7 @@ import {
   type Notification,
   type Product,
 } from '@/data/fixtures'
-import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
+import { getSupabaseClient, isPreviewMode, isSupabaseConfigured, setCustomerAuthPersistence } from '@/lib/supabase'
 import { authRedirectUrl } from '@/lib/seo'
 
 export interface CartLine {
@@ -84,7 +84,7 @@ interface StoreValue extends PersistedState {
   removeLine: (key: string) => void
   clearCart: () => void
   toggleWishlist: (productId: string) => void
-  signIn: (email: string, password: string) => Promise<AuthResult>
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
   register: (customer: { name: string; email: string; phone: string; password: string }) => Promise<AuthResult>
   resetPassword: (email: string) => Promise<AuthResult>
   updatePassword: (password: string) => Promise<AuthResult>
@@ -298,10 +298,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           },
         }))
 
-        const { data: cartRows } = await supabase
-          .from('cart_items')
-          .select('product_id, quantity, size, style')
-          .eq('customer_id', session.user.id)
+        const [{ data: cartRows }, { data: wishlistRows }] = await Promise.all([
+          supabase.from('cart_items').select('product_id, quantity, size, style').eq('customer_id', session.user.id),
+          supabase.from('wishlist_items').select('product_id').eq('customer_id', session.user.id),
+        ])
         if (active) {
           setState((s) => ({
             ...s,
@@ -312,6 +312,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ...(row.size ? { size: row.size } : {}),
               ...(row.style ? { style: row.style } : {}),
             })),
+            wishlist: (wishlistRows || []).map((row) => row.product_id),
           }))
         }
 
@@ -420,6 +421,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     })()
   }, [state.cart, state.customer?.id, hydrated])
 
+  useEffect(() => {
+    if (!hydrated || !state.customer?.id) return
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+    const customerId = state.customer.id
+    void (async () => {
+      const { error: deleteError } = await supabase.from('wishlist_items').delete().eq('customer_id', customerId)
+      if (deleteError) {
+        console.error('Failed to replace the customer wishlist:', deleteError)
+        return
+      }
+      if (!state.wishlist.length) return
+      const { error } = await supabase.from('wishlist_items').insert(
+        state.wishlist.map((productId) => ({ customer_id: customerId, product_id: productId })),
+      )
+      if (error) console.error('Failed to persist the customer wishlist:', error)
+    })()
+  }, [state.wishlist, state.customer?.id, hydrated])
+
   const notify = useCallback((message: string, tone: Toast['tone'] = 'success') => {
     const id = ++toastId.current
     setToasts((t) => [...t, { id, message, tone }])
@@ -463,7 +483,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
-  const signIn: StoreValue['signIn'] = useCallback(async (email, password) => {
+  const signIn: StoreValue['signIn'] = useCallback(async (email, password, rememberMe = false) => {
     const supabase = getSupabaseClient()
     if (!supabase) {
       if (!isPreviewMode) return { ok: false, message: 'Customer accounts are unavailable. Configure Supabase before signing in.' }
@@ -484,6 +504,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, message: 'Signed in in preview mode' }
     }
 
+    setCustomerAuthPersistence(rememberMe)
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { ok: false, message: error.message }
 

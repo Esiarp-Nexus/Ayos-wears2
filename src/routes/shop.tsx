@@ -1,6 +1,6 @@
 import { Link, Outlet, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Heart, House, LayoutGrid, LogOut, Megaphone, Package, ShoppingBag, User } from 'lucide-react'
+import { Bell, Heart, House, LayoutGrid, LogOut, Megaphone, Menu, Package, ShoppingBag, User, Settings, Crown, Users, X } from 'lucide-react'
 import { ThemeToggle, Wordmark } from '@/components/Brand'
 import { formatDate } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -17,7 +17,8 @@ const nav = [
 ] as const
 
 function ShopLayout() {
-  const { customer, isAdministrator, hydrated, cartCount, announcements } = useStore()
+  const { customer, isAdministrator, hydrated, cartCount, announcements, unreadCount, signOut } = useStore()
+  const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const publicProductPath = location.pathname.startsWith('/shop/product/')
@@ -60,15 +61,16 @@ function ShopLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
-            {!isAdministrator && <Link to="/shop/wishlist" className="icon-btn md:!hidden" aria-label="Wishlist"><Heart size={18} /></Link>}
-            {!isAdministrator && <NotificationsMenu />}
+            {!isAdministrator && <Link to="/shop/wishlist" className="icon-btn" aria-label="Wishlist"><Heart size={18} /></Link>}
+            {!isAdministrator && <Link to="/shop/cart" className="icon-btn" aria-label={`Shopping cart, ${cartCount} items`}><ShoppingBag size={18} />{cartCount > 0 && <CountBubble n={cartCount} />}</Link>}
             <ThemeToggle />
-            {!isAdministrator && <Link to="/shop/cart" className="icon-btn hidden sm:inline-grid" aria-label={`Shopping cart, ${cartCount} items`}><ShoppingBag size={18} />{cartCount > 0 && <CountBubble n={cartCount} />}</Link>}
-            {!isAdministrator && <ProfileMenu />}
+            {!isAdministrator && <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Menu size={19} /></button>}
+            {!isAdministrator && <div className="hidden"><NotificationsMenu /><ProfileMenu /></div>}
           </div>
         </div>
       </header>
 
+      {menuOpen && !isAdministrator && <><button type="button" aria-label="Close menu" className="fixed inset-0 z-[55] bg-black/40 backdrop-blur-sm" onClick={() => setMenuOpen(false)} /><aside className="glass glass-strong animate-pop fixed right-3 top-20 z-[60] max-h-[calc(100dvh-6rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-3xl p-4 shadow-2xl"><div className="flex items-center justify-between px-2 py-2"><div><p className="text-sm font-bold">{customer?.name}</p><p className="text-xs text-muted">{customer?.email}</p></div><button type="button" className="icon-btn" aria-label="Close menu" onClick={() => setMenuOpen(false)}><X size={18}/></button></div><div className="my-2 border-t border-line"/><p className="eyebrow px-2 pt-2">My account</p>{[{to:'/shop/profile',label:'Personal account',icon:User},{to:'/shop/orders',label:'My orders',icon:Package},{to:'/shop/wishlist',label:'My wishlist',icon:Heart},{to:'/shop/cart',label:'Shopping cart',icon:ShoppingBag},{to:'/shop/settings',label:'Settings',icon:Settings}].map(item => <Link key={item.to} to={item.to as '/shop/profile' | '/shop/orders' | '/shop/wishlist' | '/shop/cart' | '/shop/settings' | '/shop/founder' | '/shop/team'} onClick={()=>setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"><item.icon size={17}/>{item.label}</Link>)}<div className="my-2 border-t border-line"/><p className="eyebrow px-2 pt-2">Discover the house</p>{[{to:'/shop/founder',label:'Meet the founder',icon:Crown},{to:'/shop/team',label:'Our team',icon:Users}].map(item => <Link key={item.to} to={item.to} onClick={()=>setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"><item.icon size={17}/>{item.label}</Link>)}<Link to="/shop/notifications" onClick={()=>setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm"><Bell size={17}/>Notifications{unreadCount > 0 ? <CountBubble n={unreadCount}/> : null}</Link><button type="button" onClick={async()=>{setMenuOpen(false);await signOut();await navigate({to:'/'})}} className="mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-rose-400"><LogOut size={17}/>Sign out</button></aside></>}
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{customer || isAdministrator && previewablePath || publicProductPath ? <Outlet /> : <PageLoader />}</main>
 
       {/* Mobile tab bar */}
