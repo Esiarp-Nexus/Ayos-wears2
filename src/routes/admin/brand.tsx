@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Loader2, Plus, Save, Trash2, Users } from 'lucide-react'
 import { Field } from '@/components/AuthShell'
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
@@ -80,6 +80,23 @@ function BrandManagement() {
   const [error,setError]=useState('')
   const [founderPreview,setFounderPreview]=useState('')
   const [memberPreview,setMemberPreview]=useState('')
+  const founderPreviewUrlRef=useRef<string|null>(null)
+  const memberPreviewUrlRef=useRef<string|null>(null)
+  function setPhotoPreview(kind:'founder'|'team',file:File){
+    const ref=kind==='founder'?founderPreviewUrlRef:memberPreviewUrlRef
+    const setter=kind==='founder'?setFounderPreview:setMemberPreview
+    if(ref.current)URL.revokeObjectURL(ref.current)
+    const url=URL.createObjectURL(file)
+    ref.current=url
+    setter(url)
+  }
+  function clearPhotoPreview(kind:'founder'|'team'){
+    const ref=kind==='founder'?founderPreviewUrlRef:memberPreviewUrlRef
+    const setter=kind==='founder'?setFounderPreview:setMemberPreview
+    if(ref.current)URL.revokeObjectURL(ref.current)
+    ref.current=null
+    setter('')
+  }
   const supabase=getSupabaseClient()
 
   async function load(){
@@ -103,13 +120,14 @@ function BrandManagement() {
     let active=true
     void Promise.all([loadBrandFile(FOUNDER_FILE_KEY),loadBrandFile(TEAM_FILE_KEY)]).then(([founderFile,teamFile])=>{
       if(!active)return
-      if(founderFile?.size){setFounder(f=>({...f,imageFile:founderFile}));setFounderPreview(URL.createObjectURL(founderFile))}
-      if(teamFile?.size){setDraft(d=>({...d,imageFile:teamFile}));setMemberPreview(URL.createObjectURL(teamFile))}
+      if(founderFile?.size){setFounder(f=>({...f,imageFile:founderFile}));setPhotoPreview('founder',founderFile)}
+      if(teamFile?.size){setDraft(d=>({...d,imageFile:teamFile}));setPhotoPreview('team',teamFile)}
     }).catch(()=>{})
     return ()=>{active=false}
   },[])
-  useEffect(()=>()=>{if(founderPreview)URL.revokeObjectURL(founderPreview)},[founderPreview])
-  useEffect(()=>()=>{if(memberPreview)URL.revokeObjectURL(memberPreview)},[memberPreview])
+  // Keep preview URLs alive for the full lifetime of the selected file.
+  // Revoke only when replacing/clearing a preview or when leaving this page.
+  useEffect(()=>()=>{if(founderPreviewUrlRef.current)URL.revokeObjectURL(founderPreviewUrlRef.current);if(memberPreviewUrlRef.current)URL.revokeObjectURL(memberPreviewUrlRef.current)},[])
 
   function choosePhoto(file:File|null,kind:'founder'|'team'){
     if(!file)return
@@ -119,9 +137,9 @@ function BrandManagement() {
     }
     setError('')
     const key=kind==='founder'?FOUNDER_FILE_KEY:TEAM_FILE_KEY
-    const preview=URL.createObjectURL(file)
-    if(kind==='founder'){setFounder(f=>({...f,imageFile:file}));setFounderPreview(preview)}
-    else{setDraft(d=>({...d,imageFile:file}));setMemberPreview(preview)}
+    if(kind==='founder')setFounder(f=>({...f,imageFile:file}))
+    else setDraft(d=>({...d,imageFile:file}))
+    setPhotoPreview(kind,file)
     void saveBrandFile(key,file).catch(()=>setError('The preview is ready, but this phone could not preserve the selected file. Keep this page open until the profile is saved.'))
   }
 
@@ -146,7 +164,7 @@ function BrandManagement() {
       const next={full_name:founder.full_name.trim(),title:founder.title.trim(),biography:founder.biography.trim(),vision:founder.vision.trim(),image_url}
       const {error}=await supabase.from('brand_founder').upsert({id:1,...next,updated_at:new Date().toISOString()})
       if(error)throw error
-      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}setFounderPreview('');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
+      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}clearPhotoPreview('founder');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
     }catch(cause){setError(cause instanceof Error?cause.message:'Founder profile could not be saved.')}
     finally{setBusy(false)}
   }
@@ -163,7 +181,7 @@ function BrandManagement() {
         ? await supabase.from('team_members').update(values).eq('id',editing)
         : await supabase.from('team_members').insert(values)
       if(result.error)throw result.error
-      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
+      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}clearPhotoPreview('team');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
       await load()
     }catch(cause){setError(cause instanceof Error?cause.message:'Team member could not be saved.')}
     finally{setBusy(false)}
