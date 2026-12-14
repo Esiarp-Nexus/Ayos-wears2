@@ -80,6 +80,8 @@ function BrandManagement() {
   const [error,setError]=useState('')
   const [founderPreview,setFounderPreview]=useState('')
   const [memberPreview,setMemberPreview]=useState('')
+  const [founderPhotoStatus,setFounderPhotoStatus]=useState('')
+  const [memberPhotoStatus,setMemberPhotoStatus]=useState('')
   const founderPreviewUrlRef=useRef<string|null>(null)
   const memberPreviewUrlRef=useRef<string|null>(null)
   function setPhotoPreview(kind:'founder'|'team',file:File){
@@ -136,11 +138,13 @@ function BrandManagement() {
       return
     }
     setError('')
+    const status=kind==='founder'?setFounderPhotoStatus:setMemberPhotoStatus
+    status(`File received: ${file.name || 'image file'} · ${(file.size/1024).toFixed(0)} KB · ${getBrandImageMime(file)}. Preparing preview…`)
     const key=kind==='founder'?FOUNDER_FILE_KEY:TEAM_FILE_KEY
     if(kind==='founder')setFounder(f=>({...f,imageFile:file}))
     else setDraft(d=>({...d,imageFile:file}))
     setPhotoPreview(kind,file)
-    void saveBrandFile(key,file).catch(()=>setError('The preview is ready, but this phone could not preserve the selected file. Keep this page open until the profile is saved.'))
+    void saveBrandFile(key,file).catch((cause)=>{const detail=cause instanceof Error?cause.message:'Unknown local storage error';status(`Preview created, but local file preservation failed: ${detail}`)})
   }
 
   async function upload(file:File,folder:'founder'|'team'){
@@ -160,11 +164,11 @@ function BrandManagement() {
     setBusy(true);setError('');setMessage('')
     try{
       let image_url=founder.image_url
-      if(founder.imageFile) image_url=await upload(founder.imageFile,'founder')
+      if(founder.imageFile){setFounderPhotoStatus('Uploading founder portrait to storage…');image_url=await upload(founder.imageFile,'founder');setFounderPhotoStatus('Portrait uploaded successfully. Saving founder profile…')}
       const next={full_name:founder.full_name.trim(),title:founder.title.trim(),biography:founder.biography.trim(),vision:founder.vision.trim(),image_url}
       const {error}=await supabase.from('brand_founder').upsert({id:1,...next,updated_at:new Date().toISOString()})
       if(error)throw error
-      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}clearPhotoPreview('founder');await clearBrandFile(FOUNDER_FILE_KEY);setMessage('Founder profile saved.')
+      setFounder(next);try{sessionStorage.removeItem('ayos-brand-founder-draft-v1')}catch{}clearPhotoPreview('founder');await clearBrandFile(FOUNDER_FILE_KEY);setFounderPhotoStatus('Founder profile and photograph saved successfully.');setMessage('Founder profile saved.')
     }catch(cause){setError(cause instanceof Error?cause.message:'Founder profile could not be saved.')}
     finally{setBusy(false)}
   }
@@ -174,14 +178,14 @@ function BrandManagement() {
     setBusy(true);setError('');setMessage('')
     try{
       let image_url=draft.image_url
-      if(draft.imageFile) image_url=await upload(draft.imageFile,'team')
+      if(draft.imageFile){setMemberPhotoStatus('Uploading team photograph to storage…');image_url=await upload(draft.imageFile,'team');setMemberPhotoStatus('Photograph uploaded successfully. Saving team profile…')}
       const values={full_name:draft.full_name.trim(),position:draft.position.trim(),biography:draft.biography.trim(),image_url,sort_order:Number(draft.sort_order||0),published:draft.published,updated_at:new Date().toISOString()}
       if(!values.full_name)throw new Error('Enter the team member name.')
       const result=editing
         ? await supabase.from('team_members').update(values).eq('id',editing)
         : await supabase.from('team_members').insert(values)
       if(result.error)throw result.error
-      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}clearPhotoPreview('team');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
+      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}clearPhotoPreview('team');await clearBrandFile(TEAM_FILE_KEY);setMemberPhotoStatus('Team profile and photograph saved successfully.');setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
       await load()
     }catch(cause){setError(cause instanceof Error?cause.message:'Team member could not be saved.')}
     finally{setBusy(false)}
@@ -216,10 +220,10 @@ function BrandManagement() {
             <span className="label">Portrait photograph</span>
             <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
               <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17}/> Select founder portrait</label>
-              <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select founder portrait from your device" onClick={()=>{try{const {imageFile:_imageFile,...savedFounder}=founder;sessionStorage.setItem('ayos-brand-founder-draft-v1',JSON.stringify(savedFounder))}catch{}}} onChange={(event)=>{const selected=Array.from(event.currentTarget.files||[])[0];if(!selected){setError('Your phone returned no image to the page. Reopen the picker and choose an image file, not a folder or cloud shortcut.');return}setError('');choosePhoto(selected,'founder')}}/>
-              <p className="mt-2 text-xs text-muted">{founder.imageFile ? 'The app received: '+founder.imageFile.name : 'Choose a JPEG, PNG or WebP photo. The app will confirm the filename here when it receives it.'}</p>
+              <input name="photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select founder portrait from your device" onClick={()=>{setFounderPhotoStatus('Waiting for Android to return the selected photograph…');try{const {imageFile:_imageFile,...savedFounder}=founder;sessionStorage.setItem('ayos-brand-founder-draft-v1',JSON.stringify(savedFounder))}catch{}}} onChange={(event)=>{const selected=Array.from(event.currentTarget.files||[])[0];if(!selected){setFounderPhotoStatus('Android returned without attaching a file. The browser did not deliver a selected image.');return}choosePhoto(selected,'founder')}}/>
+              <p className="mt-2 text-xs text-muted">{founder.imageFile ? 'The app received: '+founder.imageFile.name : 'Choose a JPEG, PNG or WebP photo. The app will confirm the filename here when it receives it.'}{founderPhotoStatus&&<span className="mt-1 block" role="status">{founderPhotoStatus}</span>}</p>
             </div>
-            <div className="mt-3 flex min-h-36 max-w-sm items-center rounded-xl border border-line bg-black/10 p-2">{founderPreview||founder.image_url?<img src={founderPreview||founder.image_url} alt="Founder portrait preview" className="h-36 w-28 rounded-xl object-cover"/>:<p className="w-full text-center text-sm text-muted">No founder portrait selected</p>}</div>
+            <div className="mt-3 flex min-h-36 max-w-sm items-center rounded-xl border border-line bg-black/10 p-2">{founderPreview||founder.image_url?<img src={founderPreview||founder.image_url} alt="Founder portrait preview" className="h-36 w-28 rounded-xl object-cover" onLoad={()=>setFounderPhotoStatus('Preview image loaded successfully.') } onError={()=>setFounderPhotoStatus('A file was received, but the browser could not decode its image preview. Choose a standard JPG, PNG or WebP image.')} />:<p className="w-full text-center text-sm text-muted">No founder portrait selected</p>}</div>
             <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB.</p>
           </div>
           <button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Save size={17}/>} Save founder profile</button>
@@ -237,10 +241,10 @@ function BrandManagement() {
               <span className="label">Profile photograph</span>
               <div className="mt-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-3">
                 <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><ImagePlus size={17}/> Select team member photograph</label>
-                <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select team member photograph from your device" onClick={()=>{try{const {imageFile:_imageFile,...savedDraft}=draft;sessionStorage.setItem('ayos-brand-team-draft-v1',JSON.stringify(savedDraft));if(editing)sessionStorage.setItem(TEAM_EDITING_KEY,editing)}catch{}}} onChange={(event)=>{const selected=Array.from(event.currentTarget.files||[])[0];if(!selected){setError('Your phone returned no image to the page. Reopen the picker and choose an image file, not a folder or cloud shortcut.');return}setError('');choosePhoto(selected,'team')}}/>
+                <input name="photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={busy} className="field block h-auto w-full cursor-pointer p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--accent)] file:px-3 file:py-2 file:font-semibold file:text-[#071a35]" aria-label="Select team member photograph from your device" onClick={()=>{setMemberPhotoStatus('Waiting for Android to return the selected photograph…');try{const {imageFile:_imageFile,...savedDraft}=draft;sessionStorage.setItem('ayos-brand-team-draft-v1',JSON.stringify(savedDraft));if(editing)sessionStorage.setItem(TEAM_EDITING_KEY,editing)}catch{}}} onChange={(event)=>{const selected=Array.from(event.currentTarget.files||[])[0];if(!selected){setMemberPhotoStatus('Android returned without attaching a file. The browser did not deliver a selected image.');return}choosePhoto(selected,'team')}}/>
                 <p className="mt-2 text-xs text-muted">{draft.imageFile ? 'The app received: '+draft.imageFile.name : 'Choose a JPEG, PNG or WebP photo. The app will confirm the filename here when it receives it.'}</p>
               </div>
-              <div className="mt-3 flex min-h-32 max-w-sm items-center rounded-xl border border-line bg-black/10 p-2">{memberPreview||draft.image_url?<img src={memberPreview||draft.image_url} alt="Team member portrait preview" className="h-32 w-24 rounded-xl object-cover"/>:<p className="w-full text-center text-sm text-muted">No team photograph selected</p>}</div>
+              <div className="mt-3 flex min-h-32 max-w-sm items-center rounded-xl border border-line bg-black/10 p-2">{memberPreview||draft.image_url?<img src={memberPreview||draft.image_url} alt="Team member portrait preview" className="h-32 w-24 rounded-xl object-cover" onLoad={()=>setMemberPhotoStatus('Preview image loaded successfully.')} onError={()=>setMemberPhotoStatus('A file was received, but the browser could not decode its image preview. Choose a standard JPG, PNG or WebP image.')} />:<p className="w-full text-center text-sm text-muted">No team photograph selected</p>}</div>
               <p className="mt-2 text-xs text-muted">JPEG, PNG or WebP · maximum 8 MB.</p>
             </div>
             <Field label="Display order" id="member-order" name="sort_order" type="number" value={String(draft.sort_order)} onChange={v=>setDraft(d=>({...d,sort_order:Number(v)||0}))}/>
