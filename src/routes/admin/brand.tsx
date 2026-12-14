@@ -14,6 +14,13 @@ const BRAND_FILES_DB = 'ayos-wears-admin-files'
 const BRAND_FILES_STORE = 'drafts'
 const FOUNDER_FILE_KEY = 'selected-founder-file'
 const TEAM_FILE_KEY = 'selected-team-file'
+const TEAM_EDITING_KEY = 'ayos-brand-team-editing-v1'
+
+function getBrandImageMime(file:File){
+  if(['image/jpeg','image/png','image/webp'].includes(file.type))return file.type
+  const ext=file.name.split('.').pop()?.toLowerCase()
+  return ext==='jpg'||ext==='jpeg'?'image/jpeg':ext==='png'?'image/png':ext==='webp'?'image/webp':''
+}
 
 function openBrandFilesDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -66,7 +73,7 @@ function BrandManagement() {
   const [founder,setFounder]=useState<Founder>(()=>{try{return JSON.parse(sessionStorage.getItem('ayos-brand-founder-draft-v1')||'null')||emptyFounder}catch{return emptyFounder}})
   const [members,setMembers]=useState<Member[]>([])
   const [draft,setDraft]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('ayos-brand-team-draft-v1')||'null')||{...emptyMember}}catch{return {...emptyMember}}})
-  const [editing,setEditing]=useState<string|null>(null)
+  const [editing,setEditing]=useState<string|null>(()=>{try{return sessionStorage.getItem(TEAM_EDITING_KEY)}catch{return null}})
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
@@ -91,6 +98,7 @@ function BrandManagement() {
   useEffect(()=>{void load()},[])
   useEffect(()=>{try{sessionStorage.setItem('ayos-brand-founder-draft-v1',JSON.stringify(founder))}catch{}},[founder])
   useEffect(()=>{try{sessionStorage.setItem('ayos-brand-team-draft-v1',JSON.stringify(draft))}catch{}},[draft])
+  useEffect(()=>{try{if(editing)sessionStorage.setItem(TEAM_EDITING_KEY,editing);else sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}},[editing])
   // Android can recreate this page while its system photo picker is open.
   // Persist the real File objects in IndexedDB, matching Products and Categories.
   useEffect(()=>{
@@ -107,7 +115,7 @@ function BrandManagement() {
 
   function choosePhoto(file:File|null,kind:'founder'|'team'){
     if(!file)return
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){
+    if(!getBrandImageMime(file)||file.size>8*1024*1024){
       setError('Choose a JPEG, PNG or WebP image smaller than 8 MB.')
       return
     }
@@ -121,11 +129,12 @@ function BrandManagement() {
 
   async function upload(file:File,folder:'founder'|'team'){
     if(!supabase) throw new Error('Supabase is unavailable.')
-    if(!file.type.startsWith('image/')) throw new Error('Choose an image file.')
+    const mimeType=getBrandImageMime(file)
+    if(!mimeType) throw new Error('Choose a JPEG, PNG or WebP image.')
     if(file.size>8*1024*1024) throw new Error('Images must be 8 MB or smaller.')
     const ext=file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg'
     const path=`brand/${folder}/${crypto.randomUUID()}.${ext}`
-    const {error}=await supabase.storage.from('product-images').upload(path,file,{cacheControl:'3600',upsert:false})
+    const {error}=await supabase.storage.from('product-images').upload(path,file,{contentType:mimeType,cacheControl:'3600',upsert:false})
     if(error) throw error
     return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl
   }
@@ -158,7 +167,7 @@ function BrandManagement() {
         ? await supabase.from('team_members').update(values).eq('id',editing)
         : await supabase.from('team_members').insert(values)
       if(result.error)throw result.error
-      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1')}catch{}setMemberPhoto(null);setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
+      setDraft({...emptyMember});try{sessionStorage.removeItem('ayos-brand-team-draft-v1');sessionStorage.removeItem(TEAM_EDITING_KEY)}catch{}setMemberPhoto(null);setMemberPreview('');await clearBrandFile(TEAM_FILE_KEY);setEditing(null);setMessage(editing?'Team member updated.':'Team member added.')
       await load()
     }catch(cause){setError(cause instanceof Error?cause.message:'Team member could not be saved.')}
     finally{setBusy(false)}
@@ -204,7 +213,7 @@ function BrandManagement() {
           <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="label">Profile photograph</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="field !h-auto py-3" onChange={e=>choosePhoto(e.currentTarget.files?.[0]||null,'team')}/><span className="mt-1 block text-xs text-muted">Maximum 8 MB</span></label><Field label="Display order" id="member-order" name="sort_order" type="number" value={String(draft.sort_order)} onChange={v=>setDraft(d=>({...d,sort_order:Number(v)||0}))}/></div>
           {(memberPreview||draft.image_url)&&<img src={memberPreview||draft.image_url} alt="Team member portrait preview" className="h-32 w-24 rounded-xl object-cover"/>}{memberPhoto&&<p className="text-xs text-muted">Selected: {memberPhoto.name}</p>}
           <label className="flex items-center gap-2 text-sm"><input name="published" type="checkbox" checked={draft.published} onChange={e=>setDraft(d=>({...d,published:e.target.checked}))} className="h-4 w-4 accent-[var(--accent)]"/> Publish this profile publicly</label>
-          <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Plus size={17}/>} {editing?'Save changes':'Add team member'}</button>{editing&&<button type="button" className="btn btn-glass" onClick={()=>{setEditing(null);setDraft({...emptyMember});setMemberPhoto(null);setMemberPreview('');void clearBrandFile(TEAM_FILE_KEY)}}>Cancel edit</button>}</div>
+          <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy}>{busy?<Loader2 size={17} className="animate-spin"/>:<Plus size={17}/>} {editing?'Save changes':'Add team member'}</button>{editing&&<button type="button" className="btn btn-glass" onClick={()=>{setEditing(null);try{sessionStorage.removeItem(TEAM_EDITING_KEY);sessionStorage.removeItem('ayos-brand-team-draft-v1')}catch{}setDraft({...emptyMember});setMemberPhoto(null);setMemberPreview('');void clearBrandFile(TEAM_FILE_KEY)}}>Cancel edit</button>}</div>
         </form>
       </section>
     </>}
