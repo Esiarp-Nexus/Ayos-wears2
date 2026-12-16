@@ -38,7 +38,6 @@ export function VoiceAssistant() {
   const dataRef = useRef({ products, categories, addToCart })
   dataRef.current = { products, categories, addToCart }
   const activeRef = useRef(false)
-  const restartingRef = useRef(false)
   const routeRef = useRef(location.pathname)
   const handledRef = useRef('')
 
@@ -57,15 +56,8 @@ export function VoiceAssistant() {
     let permissionStream: MediaStream | null = null
 
     const startRecognition = () => {
-      if (disposed || !activeRef.current || restartingRef.current || !recognitionRef.current) return
-      restartingRef.current = true
-      try {
-        recognitionRef.current.start()
-      } catch {
-        // The browser can briefly report that recognition is already starting.
-      } finally {
-        window.setTimeout(() => { restartingRef.current = false }, 350)
-      }
+      if (disposed || !activeRef.current || !recognitionRef.current) return
+      try { recognitionRef.current.start() } catch { /* already listening */ }
     }
 
     const go = (path: string) => {
@@ -91,7 +83,27 @@ export function VoiceAssistant() {
       if (!phrase || phrase === handledRef.current) return
       handledRef.current = phrase
 
-      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'scroll lower'])) {\n        window.scrollBy({ top: 220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll up', 'move up', 'go up a little', 'scroll higher'])) {\n        window.scrollBy({ top: -220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the top', 'go to the top', 'top of the page'])) {\n        window.scrollTo({ top: 0, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the bottom', 'go to the bottom', 'bottom of the page'])) {\n        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['open my menu', 'open the menu', 'menu tab', 'show my menu', 'show the menu', 'go to my menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: true } }))\n        return\n      }\n      if (containsAny(phrase, ['close my menu', 'close the menu', 'hide the menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: false } }))\n        return\n      }\n      if (containsAny(phrase, ['go back', 'take me back', 'previous page', 'return to previous page'])) {\n        window.history.back()\n        return\n      }\n      if (containsAny(phrase, ['stop listening', 'turn off voice', 'mute voice assistant'])) {
+      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'scroll lower'])) {\n        window.scrollBy({ top: 220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll up', 'move up', 'go up a little', 'scroll higher'])) {\n        window.scrollBy({ top: -220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the top', 'go to the top', 'top of the page'])) {\n        window.scrollTo({ top: 0, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the bottom', 'go to the bottom', 'bottom of the page'])) {\n        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['open my menu', 'open the menu', 'menu tab', 'show my menu', 'show the menu', 'go to my menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: true } }))\n        return\n      }\n      if (containsAny(phrase, ['close my menu', 'close the menu', 'hide the menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: false } }))\n        return\n      }\n      if (containsAny(phrase, ['go back', 'take me back', 'previous page', 'return to previous page'])) {\n        window.history.back()\n        return\n      }\n      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'down a little'])) {
+        window.scrollBy({ top: Math.max(220, Math.round(window.innerHeight * 0.55)), behavior: 'smooth' })
+        return
+      }
+      if (containsAny(phrase, ['scroll up', 'move up', 'go up a little', 'up a little'])) {
+        window.scrollBy({ top: -Math.max(220, Math.round(window.innerHeight * 0.55)), behavior: 'smooth' })
+        return
+      }
+      if (containsAny(phrase, ['open my menu', 'open menu', 'show my menu', 'menu tab', 'go to my menu', 'open navigation'])) {
+        window.dispatchEvent(new CustomEvent('ayo:voice-menu', { detail: { open: true } }))
+        return
+      }
+      if (containsAny(phrase, ['close my menu', 'close menu', 'hide menu'])) {
+        window.dispatchEvent(new CustomEvent('ayo:voice-menu', { detail: { open: false } }))
+        return
+      }
+      if (containsAny(phrase, ['go back', 'take me back', 'previous page'])) {
+        window.history.back()
+        return
+      }
+      if (containsAny(phrase, ['stop listening', 'turn off voice', 'mute voice assistant'])) {
         activeRef.current = false
         recognitionRef.current?.stop()
         return
@@ -119,6 +131,14 @@ export function VoiceAssistant() {
       }
       if (containsAny(phrase, ['team', 'staff', 'people behind the brand', 'team members'])) {
         go('/shop/team')
+        return
+      }
+      if (containsAny(phrase, ['settings', 'account settings', 'my settings', 'preferences'])) {
+        go('/shop/settings')
+        return
+      }
+      if (containsAny(phrase, ['notifications', 'my notifications', 'alerts', 'messages from the store'])) {
+        go('/shop/notifications')
         return
       }
       if (containsAny(phrase, ['wishlist', 'wish list', 'saved products', 'saved items'])) {
@@ -197,9 +217,8 @@ export function VoiceAssistant() {
         activeRef.current = false
       }
     }
-    recognition.onend = () => {
-      if (activeRef.current && !disposed) window.setTimeout(startRecognition, 450)
-    }
+    // Do not repeatedly stop/restart recognition: Android/Chrome can play
+    // audible system tones on each session transition. Keep one continuous session.
     recognitionRef.current = recognition
 
     // Request microphone permission as soon as the signed-in storefront is ready.
