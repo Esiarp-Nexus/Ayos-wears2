@@ -19,6 +19,15 @@ const nav = [
 function ShopLayout() {
   const { customer, isAdministrator, hydrated, cartCount, announcements, unreadCount, signOut } = useStore()
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    const handleVoiceMenu = (event: Event) => {
+      const detail = (event as CustomEvent<{ open?: boolean }>).detail
+      setMenuOpen(detail?.open ?? true)
+    }
+    window.addEventListener('ayo:menu', handleVoiceMenu)
+    return () => window.removeEventListener('ayo:menu', handleVoiceMenu)
+  }, [])
   const location = useLocation()
   const navigate = useNavigate()
   const publicProductPath = location.pathname.startsWith('/shop/product/')
