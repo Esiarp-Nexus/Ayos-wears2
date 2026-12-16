@@ -24,8 +24,8 @@ type SpeechWindow = Window & {
 }
 
 const clean = (value: string) => value.toLowerCase()
-  .replace(/[^a-z0-9\\s-]/g, ' ')
-  .replace(/\\s+/g, ' ')
+  .replace(/[^a-z0-9\s-]/g, ' ')
+  .replace(/\s+/g, ' ')
   .trim()
 
 const containsAny = (value: string, words: string[]) => words.some((word) => value.includes(word))
