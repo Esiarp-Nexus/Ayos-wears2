@@ -159,7 +159,7 @@ export function VoiceAssistant() {
       const category = dataRef.current.categories.find((item) => {
         const name = clean(item.name)
         const slug = clean(item.slug.replace(/-/g, ' '))
-        return phrase.includes(name) || phrase.includes(slug)
+        return phrase.includes(name) || phrase.includes(slug) || phrase.includes(name.replace(/s$/, '')) || phrase.includes(slug.replace(/s$/, ''))
       })
       if (category) {
         openCatalogue(undefined, category.slug)
