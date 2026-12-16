@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { ThemeProvider, themeBootScript } from '@/lib/theme'
 import { StoreProvider } from '@/lib/store'
 import { SITE_NAME, SITE_URL } from '@/lib/seo'
+import { VoiceAssistant } from '@/components/VoiceAssistant'
 
 import '../styles.css'
 
@@ -47,7 +48,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <div className="ambient" aria-hidden="true" />
         <ThemeProvider>
-          <StoreProvider>{children}</StoreProvider>
+          <StoreProvider>{children}<VoiceAssistant /></StoreProvider>
         </ThemeProvider>
         <Scripts />
       </body>
