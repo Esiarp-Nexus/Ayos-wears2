@@ -35,6 +35,8 @@ export function VoiceAssistant() {
   const location = useLocation()
   const navigate = useNavigate()
   const recognitionRef = useRef<Recognition | null>(null)
+  const dataRef = useRef({ products, categories, addToCart })
+  dataRef.current = { products, categories, addToCart }
   const activeRef = useRef(false)
   const restartingRef = useRef(false)
   const routeRef = useRef(location.pathname)
@@ -79,8 +81,9 @@ export function VoiceAssistant() {
 
     const findProduct = (phrase: string) => {
       const wanted = clean(phrase)
-      return products.find((product) => clean(product.name) === wanted)
-        || products.find((product) => clean(product.name).includes(wanted) || wanted.includes(clean(product.name)))
+      const currentProducts = dataRef.current.products
+      return currentProducts.find((product) => clean(product.name) === wanted)
+        || currentProducts.find((product) => clean(product.name).includes(wanted) || wanted.includes(clean(product.name)))
     }
 
     const actOnSpeech = (spoken: string) => {
@@ -135,16 +138,16 @@ export function VoiceAssistant() {
         && containsAny(phrase, ['cart', 'basket', 'shopping bag'])
       if (addIntent) {
         const currentProductSlug = routeRef.current.match(/^\\/shop\\/product\\/([^/]+)/)?.[1]
-        const namedProduct = products.find((product) => {
+        const namedProduct = dataRef.current.products.find((product) => {
           const productName = clean(product.name)
           return phrase.includes(productName) || productName.split(' ').filter(Boolean).length > 1
             && productName.split(' ').every((word) => phrase.includes(word))
         })
         const product = namedProduct || (containsAny(phrase, ['this', 'it', 'this item'])
-          ? products.find((item) => item.slug === currentProductSlug)
+          ? dataRef.current.products.find((item) => item.slug === currentProductSlug)
           : undefined)
         if (product?.available) {
-          addToCart(product.id, {
+          dataRef.current.addToCart(product.id, {
             ...(product.sizes[0] ? { size: product.sizes[0] } : {}),
             ...(product.styles[0] ? { style: product.styles[0] } : {}),
             quantity: 1,
@@ -153,7 +156,7 @@ export function VoiceAssistant() {
         return
       }
 
-      const category = categories.find((item) => {
+      const category = dataRef.current.categories.find((item) => {
         const name = clean(item.name)
         const slug = clean(item.slug.replace(/-/g, ' '))
         return phrase.includes(name) || phrase.includes(slug)
@@ -220,7 +223,7 @@ export function VoiceAssistant() {
       recognition.stop()
       recognitionRef.current = null
     }
-  }, [customer?.id, products, categories, addToCart, navigate])
+  }, [customer?.id, navigate])
 
   return null
 }
