@@ -4,7 +4,6 @@ import { Bell, Heart, House, LayoutGrid, LogOut, Megaphone, Menu, Package, Shopp
 import { ThemeToggle, Wordmark } from '@/components/Brand'
 import { formatDate } from '@/lib/format'
 import { useStore } from '@/lib/store'
-import { VoiceAssistant } from '@/components/VoiceAssistant'
 
 export const Route = createFileRoute('/shop')({
   component: ShopLayout,
@@ -73,8 +72,6 @@ function ShopLayout() {
 
       {menuOpen && !isAdministrator && <><button type="button" aria-label="Close menu" className="fixed inset-0 z-[55] bg-black/40 backdrop-blur-sm" onClick={() => setMenuOpen(false)} /><aside className="glass glass-strong animate-pop fixed right-3 top-20 z-[60] max-h-[calc(100dvh-6rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-3xl p-4 shadow-2xl"><div className="flex items-center justify-between px-2 py-2"><div><p className="text-sm font-bold">{customer?.name}</p><p className="text-xs text-muted">{customer?.email}</p></div><button type="button" className="icon-btn" aria-label="Close menu" onClick={() => setMenuOpen(false)}><X size={18}/></button></div><div className="my-2 border-t border-line"/><p className="eyebrow px-2 pt-2">My account</p>{[{to:'/shop/profile',label:'Personal account',icon:User},{to:'/shop/orders',label:'My orders',icon:Package},{to:'/shop/wishlist',label:'My wishlist',icon:Heart},{to:'/shop/cart',label:'Shopping cart',icon:ShoppingBag},{to:'/shop/settings',label:'Settings',icon:Settings}].map(item => <Link key={item.to} to={item.to as '/shop/profile' | '/shop/orders' | '/shop/wishlist' | '/shop/cart' | '/shop/settings' | '/shop/founder' | '/shop/team'} onClick={()=>setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"><item.icon size={17}/>{item.label}</Link>)}<div className="my-2 border-t border-line"/><p className="eyebrow px-2 pt-2">Discover the house</p>{[{to:'/shop/founder',label:'Meet the founder',icon:Crown},{to:'/shop/team',label:'Our team',icon:Users}].map(item => <Link key={item.to} to={item.to} onClick={()=>setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"><item.icon size={17}/>{item.label}</Link>)}<Link to="/shop/notifications" onClick={()=>setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm"><Bell size={17}/>Notifications{unreadCount > 0 ? <CountBubble n={unreadCount}/> : null}</Link><button type="button" onClick={async()=>{setMenuOpen(false);await signOut();await navigate({to:'/'})}} className="mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-rose-400"><LogOut size={17}/>Sign out</button></aside></>}
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{customer || isAdministrator && previewablePath || publicProductPath ? <Outlet /> : <PageLoader />}</main>
-
-      {customer && !isAdministrator && <VoiceAssistant />}
 
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-3 bottom-3 z-50 sm:hidden" aria-label="Mobile">
