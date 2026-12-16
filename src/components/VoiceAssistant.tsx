@@ -137,7 +137,7 @@ export function VoiceAssistant() {
       const addIntent = containsAny(phrase, ['add ', 'put ', 'include '])
         && containsAny(phrase, ['cart', 'basket', 'shopping bag'])
       if (addIntent) {
-        const currentProductSlug = routeRef.current.match(/^\\/shop\\/product\\/([^/]+)/)?.[1]
+        const currentProductSlug = routeRef.current.split('/shop/product/')[1]?.split('/')[0]
         const namedProduct = dataRef.current.products.find((product) => {
           const productName = clean(product.name)
           return phrase.includes(productName) || productName.split(' ').filter(Boolean).length > 1
