@@ -91,7 +91,7 @@ export function VoiceAssistant() {
       if (!phrase || phrase === handledRef.current) return
       handledRef.current = phrase
 
-      if (containsAny(phrase, ['stop listening', 'turn off voice', 'mute voice assistant'])) {
+      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'scroll lower'])) {\n        window.scrollBy({ top: 220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll up', 'move up', 'go up a little', 'scroll higher'])) {\n        window.scrollBy({ top: -220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the top', 'go to the top', 'top of the page'])) {\n        window.scrollTo({ top: 0, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the bottom', 'go to the bottom', 'bottom of the page'])) {\n        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['open my menu', 'open the menu', 'menu tab', 'show my menu', 'show the menu', 'go to my menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: true } }))\n        return\n      }\n      if (containsAny(phrase, ['close my menu', 'close the menu', 'hide the menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: false } }))\n        return\n      }\n      if (containsAny(phrase, ['go back', 'take me back', 'previous page', 'return to previous page'])) {\n        window.history.back()\n        return\n      }\n      if (containsAny(phrase, ['stop listening', 'turn off voice', 'mute voice assistant'])) {
         activeRef.current = false
         recognitionRef.current?.stop()
         return
@@ -109,7 +109,7 @@ export function VoiceAssistant() {
         go('/shop/checkout')
         return
       }
-      if (containsAny(phrase, ['my profile', 'profile', 'my account', 'account overview', 'my overview', 'overview'])) {
+      if (containsAny(phrase, ['my profile', 'profile', 'my account', 'account overview', 'my overview', 'overview', 'personal account'])) {
         go('/shop/profile')
         return
       }
@@ -166,11 +166,11 @@ export function VoiceAssistant() {
         return
       }
 
-      const searchCue = containsAny(phrase, ['show me', 'let me see', 'i want to see', 'can i see', 'looking for', 'find me', 'search for', 'browse', 'take me to'])
+      const searchCue = containsAny(phrase, ['show me', 'let me see', 'i want to see', 'can i see', 'looking for', 'find me', 'search for', 'browse', 'take me to', 'open', 'go to', 'i need to see', 'i want to check', 'where is', 'where can i find'])
       if (searchCue) {
         const term = phrase
           .replace(/^(please )?/, '')
-          .replace(/^(show me|show|let me see|i want to see|can i see|i would like to see|looking for|i am looking for|find me|search for|browse|take me to|open|go to) /, '')
+          .replace(/^(show me|show|let me see|i want to see|i would like to see|can i see|looking for|i am looking for|find me|search for|browse|take me to|open|go to|i need to see|i want to check|where is|where can i find) /, '')
           .replace(/^(the|some|a|an) /, '')
           .replace(/( please| for me)$/, '')
           .trim()
