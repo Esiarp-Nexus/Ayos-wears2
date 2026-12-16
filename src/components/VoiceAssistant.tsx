@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { useStore } from '@/lib/store'
 
@@ -40,6 +41,11 @@ export function VoiceAssistant() {
   const activeRef = useRef(false)
   const routeRef = useRef(location.pathname)
   const handledRef = useRef('')
+  const [isListening, setIsListening] = useState(false)
+  const [isDocked, setIsDocked] = useState(false)
+  const [voiceOutput, setVoiceOutput] = useState(true)
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const longPressRef = useRef(false)
 
   useEffect(() => {
     routeRef.current = location.pathname
@@ -57,7 +63,7 @@ export function VoiceAssistant() {
 
     const startRecognition = () => {
       if (disposed || !activeRef.current || !recognitionRef.current) return
-      try { recognitionRef.current.start() } catch { /* already listening */ }
+      try { recognitionRef.current.start(); setIsListening(true) } catch { /* already listening */ }
     }
 
     const go = (path: string) => {
@@ -243,34 +249,61 @@ export function VoiceAssistant() {
     recognition.onerror = (event) => {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         activeRef.current = false
+        setIsListening(false)
       }
     }
-    // Do not repeatedly stop/restart recognition: Android/Chrome can play
-    // audible system tones on each session transition. Keep one continuous session.
+    recognition.onend = () => { activeRef.current = false; setIsListening(false) }
     recognitionRef.current = recognition
 
-    // Request microphone permission as soon as the signed-in storefront is ready.
-    // Stop this temporary stream before SpeechRecognition opens its own audio session.
-    void navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-      permissionStream = stream
-      stream.getTracks().forEach((track) => track.stop())
-      permissionStream = null
-      if (!disposed) {
+    const handleToggle = async () => {
+      if (activeRef.current) { activeRef.current = false; recognition.stop(); setIsListening(false); return }
+      try {
+        permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        permissionStream.getTracks().forEach((track) => track.stop())
+        permissionStream = null
+        if (disposed) return
         activeRef.current = true
         startRecognition()
-      }
-    }).catch(() => {
-      activeRef.current = false
-    })
+      } catch { activeRef.current = false; setIsListening(false) }
+    }
+    const handleDockToggle = () => { void handleToggle() }
+    const handleUndock = () => setIsDocked(false)
+    window.addEventListener('ayo:voice-toggle', handleDockToggle)
+    window.addEventListener('ayo:voice-undock', handleUndock)
+    window.dispatchEvent(new CustomEvent('ayo:voice-docked', { detail: { docked: false } }))
 
     return () => {
       disposed = true
       activeRef.current = false
       permissionStream?.getTracks().forEach((track) => track.stop())
+      window.removeEventListener('ayo:voice-toggle', handleDockToggle)
+      window.removeEventListener('ayo:voice-undock', handleUndock)
       recognition.stop()
       recognitionRef.current = null
     }
   }, [customer?.id, navigate])
 
-  return null
+  if (!customer) return null
+
+  const toggleListening = () => window.dispatchEvent(new CustomEvent('ayo:voice-toggle'))
+  const beginHold = () => {
+    longPressRef.current = false
+    holdTimerRef.current = setTimeout(() => {
+      longPressRef.current = true
+      setIsDocked(true)
+      window.dispatchEvent(new CustomEvent('ayo:voice-docked', { detail: { docked: true } }))
+    }, 650)
+  }
+  const endHold = () => { if (holdTimerRef.current) clearTimeout(holdTimerRef.current) }
+
+  return (
+    <div className={isDocked ? 'hidden' : 'fixed bottom-24 right-3 z-[70] sm:bottom-6 sm:right-6'}>
+      <div className="glass glass-strong flex items-center gap-2 rounded-full border border-white/15 px-3 py-2 shadow-xl" onPointerDown={beginHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={(event) => event.preventDefault()}>
+        <div className="min-w-0 pr-1"><p className="text-xs font-bold">AYO Voice Assistant</p><p className="text-[0.65rem] text-muted">{isListening ? 'Listening…' : 'Tap the mic to speak'}</p></div>
+        <button type="button" className="icon-btn !h-10 !w-10" aria-label={voiceOutput ? 'Mute assistant voice' : 'Enable assistant voice'} onClick={(event) => { event.stopPropagation(); setVoiceOutput((value) => !value) }}>{voiceOutput ? <Volume2 size={18}/> : <VolumeX size={18}/>}</button>
+        <button type="button" className="icon-btn !h-11 !w-11" aria-label={isListening ? 'Turn voice assistant off' : 'Turn voice assistant on'} onClick={(event) => { event.stopPropagation(); if (!longPressRef.current) toggleListening() }}>{isListening ? <MicOff size={19}/> : <Mic size={19}/>}</button>
+      </div>
+      <p className="mt-1 text-right text-[0.58rem] text-muted">Long-press to move to the top bar</p>
+    </div>
+  )
 }
