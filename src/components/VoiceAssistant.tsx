@@ -83,7 +83,35 @@ export function VoiceAssistant() {
       if (!phrase || phrase === handledRef.current) return
       handledRef.current = phrase
 
-      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'scroll lower'])) {\n        window.scrollBy({ top: 220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll up', 'move up', 'go up a little', 'scroll higher'])) {\n        window.scrollBy({ top: -220, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the top', 'go to the top', 'top of the page'])) {\n        window.scrollTo({ top: 0, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['scroll to the bottom', 'go to the bottom', 'bottom of the page'])) {\n        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })\n        return\n      }\n      if (containsAny(phrase, ['open my menu', 'open the menu', 'menu tab', 'show my menu', 'show the menu', 'go to my menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: true } }))\n        return\n      }\n      if (containsAny(phrase, ['close my menu', 'close the menu', 'hide the menu'])) {\n        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: false } }))\n        return\n      }\n      if (containsAny(phrase, ['go back', 'take me back', 'previous page', 'return to previous page'])) {\n        window.history.back()\n        return\n      }\n      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'down a little'])) {
+      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'scroll lower'])) {
+        window.scrollBy({ top: 220, behavior: 'smooth' })
+        return
+      }
+      if (containsAny(phrase, ['scroll up', 'move up', 'go up a little', 'scroll higher'])) {
+        window.scrollBy({ top: -220, behavior: 'smooth' })
+        return
+      }
+      if (containsAny(phrase, ['scroll to the top', 'go to the top', 'top of the page'])) {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+      if (containsAny(phrase, ['scroll to the bottom', 'go to the bottom', 'bottom of the page'])) {
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
+        return
+      }
+      if (containsAny(phrase, ['open my menu', 'open the menu', 'menu tab', 'show my menu', 'show the menu', 'go to my menu'])) {
+        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: true } }))
+        return
+      }
+      if (containsAny(phrase, ['close my menu', 'close the menu', 'hide the menu'])) {
+        window.dispatchEvent(new CustomEvent('ayo:menu', { detail: { open: false } }))
+        return
+      }
+      if (containsAny(phrase, ['go back', 'take me back', 'previous page', 'return to previous page'])) {
+        window.history.back()
+        return
+      }
+      if (containsAny(phrase, ['scroll down', 'move down', 'go down a little', 'down a little'])) {
         window.scrollBy({ top: Math.max(220, Math.round(window.innerHeight * 0.55)), behavior: 'smooth' })
         return
       }
