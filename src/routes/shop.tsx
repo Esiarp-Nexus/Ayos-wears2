@@ -1,6 +1,6 @@
 import { Link, Outlet, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Heart, House, LayoutGrid, LogOut, Megaphone, Menu, Package, ShoppingBag, User, Settings, Crown, Users, X } from 'lucide-react'
+import { Bell, Heart, House, LayoutGrid, LogOut, Megaphone, Menu, Package, ShoppingBag, User, Settings, Crown, Users, X, Mic } from 'lucide-react'
 import { ThemeToggle, Wordmark } from '@/components/Brand'
 import { formatDate } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -19,6 +19,7 @@ const nav = [
 function ShopLayout() {
   const { customer, isAdministrator, hydrated, cartCount, announcements, unreadCount, signOut } = useStore()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [voiceDocked, setVoiceDocked] = useState(false)
 
   useEffect(() => {
     const handleVoiceMenu = (event: Event) => {
@@ -27,6 +28,11 @@ function ShopLayout() {
     }
     window.addEventListener('ayo:menu', handleVoiceMenu)
     return () => window.removeEventListener('ayo:menu', handleVoiceMenu)
+  }, [])
+  useEffect(() => {
+    const handleDocked = (event: Event) => setVoiceDocked(Boolean((event as CustomEvent<{ docked?: boolean }>).detail?.docked))
+    window.addEventListener('ayo:voice-docked', handleDocked)
+    return () => window.removeEventListener('ayo:voice-docked', handleDocked)
   }, [])
   const location = useLocation()
   const navigate = useNavigate()
@@ -82,6 +88,7 @@ function ShopLayout() {
             {!isAdministrator && <Link to="/shop/wishlist" className="icon-btn" aria-label="Wishlist"><Heart size={18} /></Link>}
             {!isAdministrator && <Link to="/shop/cart" className="icon-btn" aria-label={`Shopping cart, ${cartCount} items`}><ShoppingBag size={18} />{cartCount > 0 && <CountBubble n={cartCount} />}</Link>}
             <ThemeToggle />
+            {!isAdministrator && voiceDocked && <button type="button" className="icon-btn" aria-label="Toggle voice assistant" onClick={() => window.dispatchEvent(new CustomEvent('ayo:voice-toggle'))}><Mic size={19}/></button>}
             {!isAdministrator && <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Menu size={19} /></button>}
             {!isAdministrator && <div className="hidden"><NotificationsMenu /><ProfileMenu /></div>}
           </div>
