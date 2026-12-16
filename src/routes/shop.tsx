@@ -30,6 +30,15 @@ function ShopLayout() {
   }, [])
   const location = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const handleVoiceMenu = (event: Event) => {
+      const detail = (event as CustomEvent<{ open: boolean }>).detail
+      if (typeof detail?.open === 'boolean') setMenuOpen(detail.open)
+    }
+    window.addEventListener('ayo:voice-menu', handleVoiceMenu)
+    return () => window.removeEventListener('ayo:voice-menu', handleVoiceMenu)
+  }, [])
   const publicProductPath = location.pathname.startsWith('/shop/product/')
   const previewablePath = location.pathname === '/shop'
     || location.pathname === '/shop/catalogue'
