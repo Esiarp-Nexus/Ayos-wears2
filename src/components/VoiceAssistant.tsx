@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { Mic, MicOff, Volume2, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { useStore } from '@/lib/store'
 
-type SpeechResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> }
+type SpeechResultEvent = {
+  resultIndex: number
+  results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal: boolean }>
+}
 type SpeechErrorEvent = { error: string }
 type Recognition = {
   lang: string
   continuous: boolean
   interimResults: boolean
+  maxAlternatives: number
   onresult: ((event: SpeechResultEvent) => void) | null
   onerror: ((event: SpeechErrorEvent) => void) | null
   onend: (() => void) | null
@@ -20,209 +23,204 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => Recognition
 }
 
-const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, ' ').trim()
-const singular = (value: string) => value.replace(/ies$/, 'y').replace(/s$/, '')
+const clean = (value: string) => value.toLowerCase()
+  .replace(/[^a-z0-9\\s-]/g, ' ')
+  .replace(/\\s+/g, ' ')
+  .trim()
+
+const containsAny = (value: string, words: string[]) => words.some((word) => value.includes(word))
 
 export function VoiceAssistant() {
-  const { customer, products, categories, addToCart, notify } = useStore()
+  const { customer, products, categories, addToCart } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const recognitionRef = useRef<Recognition | null>(null)
-  const [listening, setListening] = useState(false)
-  const [supported, setSupported] = useState(true)
-  const [message, setMessage] = useState('Tap the microphone and tell me what you need.')
-  const [showHelp, setShowHelp] = useState(false)
+  const activeRef = useRef(false)
+  const restartingRef = useRef(false)
+  const routeRef = useRef(location.pathname)
+  const handledRef = useRef('')
 
-  useEffect(() => () => recognitionRef.current?.stop(), [])
+  useEffect(() => {
+    routeRef.current = location.pathname
+  }, [location.pathname])
 
-  function speak(text: string) {
-    setMessage(text)
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = 'en-NG'
-      window.speechSynthesis.speak(utterance)
-    }
-  }
+  useEffect(() => {
+    if (!customer || !navigator.mediaDevices?.getUserMedia) return
 
-  function goToCatalogue(term?: string, categorySlug?: string) {
-    void navigate({
-      to: '/shop/catalogue',
-      search: { q: term || undefined, cat: categorySlug || undefined },
-    })
-  }
+    const speechWindow = window as SpeechWindow
+    const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition
+    if (!SpeechRecognition) return
 
-  function handleCommand(transcript: string) {
-    const command = clean(transcript)
-    if (!command) return
+    let disposed = false
+    let permissionStream: MediaStream | null = null
 
-    if (/^(stop listening|stop|cancel)$/.test(command)) {
-      recognitionRef.current?.stop()
-      speak('Okay. I have stopped listening.')
-      return
-    }
-    if (/\b(cart|shopping bag)\b/.test(command) && /\b(go|open|show|view|take me|my)\b/.test(command)) {
-      void navigate({ to: '/shop/cart' })
-      speak('Opening your shopping cart.')
-      return
-    }
-    if (/\b(checkout|pay|payment)\b/.test(command)) {
-      void navigate({ to: '/shop/checkout' })
-      speak('Taking you to checkout. Please review your order before payment.')
-      return
-    }
-    if (/\b(order|orders)\b/.test(command)) {
-      void navigate({ to: '/shop/orders' })
-      speak('Opening your orders.')
-      return
-    }
-    if (/\b(wishlist|saved items)\b/.test(command)) {
-      void navigate({ to: '/shop/wishlist' })
-      speak('Opening your wishlist.')
-      return
-    }
-    if (/\b(home|homepage)\b/.test(command)) {
-      void navigate({ to: '/shop' })
-      speak('Taking you home.')
-      return
-    }
-
-    const addMatch = command.match(/^(?:please )?add (.+?) to (?:my )?cart$/)
-    if (addMatch) {
-      const requested = addMatch[1].replace(/^(this|it)$/, '')
-      let product = requested
-        ? products.find((item) => clean(item.name) === requested)
-          || products.find((item) => clean(item.name).includes(requested) || requested.includes(clean(item.name)))
-        : undefined
-      if (!product && (!requested || requested === 'this' || requested === 'it')) {
-        const slug = location.pathname.match(/^\/shop\/product\/([^/]+)/)?.[1]
-        product = products.find((item) => item.slug === slug)
+    const startRecognition = () => {
+      if (disposed || !activeRef.current || restartingRef.current || !recognitionRef.current) return
+      restartingRef.current = true
+      try {
+        recognitionRef.current.start()
+      } catch {
+        // The browser can briefly report that recognition is already starting.
+      } finally {
+        window.setTimeout(() => { restartingRef.current = false }, 350)
       }
-      if (!product) {
-        speak('I could not identify that product. Please say its full name or open its product page first.')
-        return
-      }
-      if (!product.available) {
-        speak(product.name + ' is currently unavailable.')
-        return
-      }
-      if (!customer) {
-        speak('Please sign in before adding items to your cart.')
-        void navigate({ to: '/login' })
-        return
-      }
-      addToCart(product.id, {
-        ...(product.sizes[0] ? { size: product.sizes[0] } : {}),
-        ...(product.styles[0] ? { style: product.styles[0] } : {}),
-        quantity: 1,
+    }
+
+    const go = (path: string) => {
+      void navigate({ to: path as never })
+    }
+
+    const openCatalogue = (term?: string, categorySlug?: string) => {
+      void navigate({
+        to: '/shop/catalogue',
+        search: { q: term || undefined, cat: categorySlug || undefined },
       })
-      speak(product.name + ' has been added to your cart.')
-      return
     }
 
-    const searchMatch = command.match(/^(?:search for|find|look for) (.+)$/)
-    if (searchMatch) {
-      goToCatalogue(searchMatch[1])
-      speak('Searching the catalogue for ' + searchMatch[1] + '.')
-      return
+    const findProduct = (phrase: string) => {
+      const wanted = clean(phrase)
+      return products.find((product) => clean(product.name) === wanted)
+        || products.find((product) => clean(product.name).includes(wanted) || wanted.includes(clean(product.name)))
     }
 
-    const showMatch = command.match(/^(?:show me|show|open|take me to|go to) (?:the )?(.+)$/)
-    const requested = showMatch?.[1]
-    if (requested) {
+    const actOnSpeech = (spoken: string) => {
+      const phrase = clean(spoken)
+      if (!phrase || phrase === handledRef.current) return
+      handledRef.current = phrase
+
+      if (containsAny(phrase, ['stop listening', 'turn off voice', 'mute voice assistant'])) {
+        activeRef.current = false
+        recognitionRef.current?.stop()
+        return
+      }
+
+      if (containsAny(phrase, ['my cart', 'shopping cart', 'shopping bag', 'basket', 'cart'])) {
+        go('/shop/cart')
+        return
+      }
+      if (containsAny(phrase, ['my order', 'my orders', 'order status', 'track my order', 'track order'])) {
+        go('/shop/orders')
+        return
+      }
+      if (containsAny(phrase, ['checkout', 'check out', 'make payment', 'pay for my order'])) {
+        go('/shop/checkout')
+        return
+      }
+      if (containsAny(phrase, ['my profile', 'profile', 'my account', 'account overview', 'my overview', 'overview'])) {
+        go('/shop/profile')
+        return
+      }
+      if (containsAny(phrase, ['founder', 'owner', 'who started', 'who owns', 'meet the person behind'])) {
+        go('/shop/founder')
+        return
+      }
+      if (containsAny(phrase, ['team', 'staff', 'people behind the brand', 'team members'])) {
+        go('/shop/team')
+        return
+      }
+      if (containsAny(phrase, ['wishlist', 'wish list', 'saved products', 'saved items'])) {
+        go('/shop/wishlist')
+        return
+      }
+      if (containsAny(phrase, ['back to the shop', 'back to shop', 'go shopping', 'start shopping', 'browse the shop', 'show the shop', 'open the shop', 'shop home'])) {
+        go('/shop/catalogue')
+        return
+      }
+      if (containsAny(phrase, ['home page', 'homepage', 'go home', 'back home'])) {
+        go('/shop')
+        return
+      }
+
+      const addIntent = containsAny(phrase, ['add ', 'put ', 'include '])
+        && containsAny(phrase, ['cart', 'basket', 'shopping bag'])
+      if (addIntent) {
+        const currentProductSlug = routeRef.current.match(/^\\/shop\\/product\\/([^/]+)/)?.[1]
+        const namedProduct = products.find((product) => {
+          const productName = clean(product.name)
+          return phrase.includes(productName) || productName.split(' ').filter(Boolean).length > 1
+            && productName.split(' ').every((word) => phrase.includes(word))
+        })
+        const product = namedProduct || (containsAny(phrase, ['this', 'it', 'this item'])
+          ? products.find((item) => item.slug === currentProductSlug)
+          : undefined)
+        if (product?.available) {
+          addToCart(product.id, {
+            ...(product.sizes[0] ? { size: product.sizes[0] } : {}),
+            ...(product.styles[0] ? { style: product.styles[0] } : {}),
+            quantity: 1,
+          })
+        }
+        return
+      }
+
       const category = categories.find((item) => {
         const name = clean(item.name)
         const slug = clean(item.slug.replace(/-/g, ' '))
-        return name === requested || singular(name) === singular(requested) || slug === requested
-          || name.includes(requested) || requested.includes(name)
+        return phrase.includes(name) || phrase.includes(slug)
       })
       if (category) {
-        goToCatalogue(undefined, category.slug)
-        speak('Showing ' + category.name + '.')
+        openCatalogue(undefined, category.slug)
         return
       }
-      const term = requested.replace(/^(men|mens|women|womens) /, '')
-      const matchingProducts = products.filter((item) => clean(item.name + ' ' + item.description).includes(term))
-      if (matchingProducts.length || term) {
-        goToCatalogue(term)
-        speak('Showing catalogue results for ' + term + '.')
-        return
+
+      const searchCue = containsAny(phrase, ['show me', 'let me see', 'i want to see', 'can i see', 'looking for', 'find me', 'search for', 'browse', 'take me to'])
+      if (searchCue) {
+        const term = phrase
+          .replace(/^(please )?/, '')
+          .replace(/^(show me|show|let me see|i want to see|can i see|i would like to see|looking for|i am looking for|find me|search for|browse|take me to|open|go to) /, '')
+          .replace(/^(the|some|a|an) /, '')
+          .replace(/( please| for me)$/, '')
+          .trim()
+        if (term) {
+          const product = findProduct(term)
+          openCatalogue(product ? product.name : term)
+        }
       }
     }
 
-    speak('Sorry, I did not catch that. Try saying show me agbadas, go to my cart, or show my orders.')
-  }
-
-  function startListening() {
-    const speechWindow = window as SpeechWindow
-    const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition
-    if (!SpeechRecognition) {
-      setSupported(false)
-      speak('Voice commands are not supported by this browser. Please try the latest Chrome browser.')
-      return
-    }
-    if (!recognitionRef.current) {
-      const recognition = new SpeechRecognition()
-      recognition.lang = 'en-NG'
-      recognition.continuous = false
-      recognition.interimResults = false
-      recognition.onresult = (event) => {
-        const transcript = event.results[event.results.length - 1]?.[0]?.transcript || ''
-        handleCommand(transcript)
+    const recognition = new SpeechRecognition()
+    recognition.lang = 'en-NG'
+    recognition.continuous = true
+    recognition.interimResults = false
+    recognition.maxAlternatives = 3
+    recognition.onresult = (event) => {
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index]
+        if (result?.isFinal) actOnSpeech(result[0]?.transcript || '')
       }
-      recognition.onerror = (event) => {
-        setListening(false)
-        speak(event.error === 'not-allowed'
-          ? 'Microphone access is blocked. Please allow microphone permission in your browser.'
-          : 'I could not hear that clearly. Please tap the microphone and try again.')
+    }
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        activeRef.current = false
       }
-      recognition.onend = () => setListening(false)
-      recognitionRef.current = recognition
     }
-    try {
-      recognitionRef.current.start()
-      setListening(true)
-      setMessage('I am listening. Speak now.')
-    } catch {
-      setListening(false)
-      setMessage('Please wait a moment, then tap the microphone again.')
+    recognition.onend = () => {
+      if (activeRef.current && !disposed) window.setTimeout(startRecognition, 450)
     }
-  }
+    recognitionRef.current = recognition
 
-  if (!customer) return null
+    // Request microphone permission as soon as the signed-in storefront is ready.
+    // Stop this temporary stream before SpeechRecognition opens its own audio session.
+    void navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      permissionStream = stream
+      stream.getTracks().forEach((track) => track.stop())
+      permissionStream = null
+      if (!disposed) {
+        activeRef.current = true
+        startRecognition()
+      }
+    }).catch(() => {
+      activeRef.current = false
+    })
 
-  return (
-    <div className="fixed bottom-28 right-4 z-[70] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 sm:bottom-6 sm:right-6">
-      {showHelp && (
-        <div className="glass glass-strong animate-pop w-72 rounded-2xl p-4 shadow-xl">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="font-semibold">Try saying</p>
-            <button type="button" className="icon-btn !h-8 !w-8" aria-label="Close voice help" onClick={() => setShowHelp(false)}><X size={15} /></button>
-          </div>
-          <ul className="space-y-2 text-sm text-muted">
-            <li>“Show me agbadas”</li>
-            <li>“Show me shirts”</li>
-            <li>“Search for senator wears”</li>
-            <li>“Add this to my cart”</li>
-            <li>“Go to my cart”</li>
-            <li>“Show my orders”</li>
-            <li>“Go to checkout”</li>
-          </ul>
-          <p className="mt-3 text-xs text-muted">Keep AYO’S WEARS open while speaking. Voice commands do not run while your phone is locked.</p>
-        </div>
-      )}
-      <div className="glass glass-strong flex max-w-full items-center gap-2 rounded-full p-2 pl-4 shadow-xl">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold">{listening ? 'Listening…' : 'AYO Voice Assistant'}</p>
-          <p className="max-w-44 truncate text-[0.68rem] text-muted">{supported ? message : 'Use Chrome for voice commands'}</p>
-        </div>
-        <button type="button" className="icon-btn !h-10 !w-10" aria-label="Voice command examples" onClick={() => setShowHelp((value) => !value)}>
-          <Volume2 size={17} />
-        </button>
-        <button type="button" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${listening ? 'bg-rose-500 text-white' : 'btn-primary'}`} aria-label={listening ? 'Stop voice commands' : 'Start voice commands'} onClick={() => listening ? recognitionRef.current?.stop() : startListening()}>
-          {listening ? <MicOff size={19} /> : <Mic size={19} />}
-        </button>
-      </div>
-    </div>
-  )
+    return () => {
+      disposed = true
+      activeRef.current = false
+      permissionStream?.getTracks().forEach((track) => track.stop())
+      recognition.stop()
+      recognitionRef.current = null
+    }
+  }, [customer?.id, products, categories, addToCart, navigate])
+
+  return null
 }
