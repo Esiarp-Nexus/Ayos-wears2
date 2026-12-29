@@ -30,6 +30,7 @@ const PRODUCT_DRAFT_KEY = 'ayos-wears-admin-product-draft-v1'
   featured: boolean
   newArrival: boolean
   popular: boolean
+  notifyCustomers: boolean
   images: ProductImage[]
   files: File[]
 }
@@ -49,7 +50,7 @@ function readSavedProductDraft(): ProductEditor | null {
     const saved = sessionStorage.getItem(PRODUCT_DRAFT_KEY)
     if (!saved) return null
     const draft = JSON.parse(saved) as Omit<ProductEditor, 'files'>
-    return { ...draft, files: [] }
+    return { ...draft, notifyCustomers: draft.notifyCustomers ?? false, files: [] }
   } catch {
     return null
   }
@@ -251,6 +252,7 @@ function AdminProducts() {
       featured: product.featured,
       newArrival: product.newArrival,
       popular: product.popular,
+      notifyCustomers: false,
       images: imageRecords[product.id] || product.images.map((url, index) => ({ id: `preview-${index}`, path: '', url })),
       files: [],
     } : {
@@ -266,6 +268,7 @@ function AdminProducts() {
       featured: false,
       newArrival: false,
       popular: false,
+      notifyCustomers: false,
       images: [],
       files: [],
     })
@@ -433,7 +436,7 @@ function AdminProducts() {
           ? 'new_arrival'
           : null
 
-    if (pushEvent) {
+    if (pushEvent && editor.notifyCustomers) {
       const { error: pushError } = await supabase.functions.invoke('product-push', {
         body: { productId: savedProductId, event: pushEvent },
       })
@@ -513,6 +516,7 @@ function AdminProducts() {
                   ['featured', 'Featured'],
                   ['newArrival', 'New arrival'],
                   ['popular', 'Popular'],
+                  ['notifyCustomers', 'Notify customers about this product'],
                 ] as const).map(([field, label]) => (
                   <label key={field} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor[field]} onChange={(event) => setEditor({ ...editor, [field]: event.target.checked })} className="accent-[var(--accent)]" />{label}</label>
                 ))}
