@@ -24,15 +24,19 @@ export async function enableCustomerPushNotifications(supabase: SupabaseClient) 
     throw new Error('Push notifications have not been configured for this store yet.')
   }
 
-  const { data: { user }, error: userError } = await supabase.auth.getUser()
-  if (userError || !user) throw new Error('Please sign in again to enable notifications.')
-
-  const permission = await Notification.requestPermission()
+  // Request permission before any asynchronous work so the browser still
+  // recognizes this as a direct response to the customer's button tap.
+  const permission = Notification.permission === 'default'
+    ? await Notification.requestPermission()
+    : Notification.permission
   if (permission !== 'granted') {
     throw new Error(permission === 'denied'
       ? 'Notifications are blocked in your browser settings. Allow them for AYO’S WEARS and try again.'
       : 'Notification permission was not granted.')
   }
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) throw new Error('Please sign in again to enable notifications.')
 
   const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
   await navigator.serviceWorker.ready
@@ -60,7 +64,7 @@ export async function enableCustomerPushNotifications(supabase: SupabaseClient) 
   }, { onConflict: 'endpoint' })
   if (error) {
     await subscription.unsubscribe()
-    throw new Error('Your notification preference could not be saved. Please try again.')
+    throw new Error(error.message || 'Your notification preference could not be saved. Please try again.')
   }
 }
 
