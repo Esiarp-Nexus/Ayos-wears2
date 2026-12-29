@@ -361,15 +361,22 @@ function AdminProducts() {
       const extension = mimeType.split('/')[1] === 'jpeg' ? 'jpg' : mimeType.split('/')[1]
       const path = `products/${savedProductId}/${crypto.randomUUID()}.${extension}`
       let uploadErrorMessage = ''
-      try {
-        const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, {
-          contentType: mimeType,
-          cacheControl: '3600',
-          upsert: false,
-        })
-        uploadErrorMessage = uploadError?.message || ''
-      } catch (uploadFailure) {
-        uploadErrorMessage = uploadFailure instanceof Error ? uploadFailure.message : 'A network error interrupted the upload.'
+      // Mobile browsers can briefly drop a Storage request when the page is
+      // backgrounded or the radio changes. Retry transient failures before
+      // leaving the product as a draft.
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+          const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, {
+            contentType: mimeType,
+            cacheControl: '3600',
+            upsert: false,
+          })
+          uploadErrorMessage = uploadError?.message || ''
+        } catch (uploadFailure) {
+          uploadErrorMessage = uploadFailure instanceof Error ? uploadFailure.message : 'A network error interrupted the upload.'
+        }
+        if (!uploadErrorMessage) break
+        if (attempt < 3) await new Promise((resolve) => window.setTimeout(resolve, attempt * 1200))
       }
       if (uploadErrorMessage) {
         if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths)
