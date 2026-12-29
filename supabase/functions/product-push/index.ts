@@ -1,7 +1,7 @@
 import { withSupabase } from 'npm:@supabase/server@^1'
 import webpush from 'npm:web-push@3.6.7'
 
-type PushEvent = 'new_product' | 'new_arrival' | 'restock'
+type PushEvent = 'new_product' | 'new_arrival' | 'restock' | 'product_update'
 
 const siteUrl = 'https://ayos-wears-store.vercel.app'
 const json = (body: unknown, status = 200) =>
@@ -29,7 +29,7 @@ export default {
     } catch {
       return json({ error: 'Invalid request body' }, 400)
     }
-    if (!input.productId || !['new_product', 'new_arrival', 'restock'].includes(input.event || '')) {
+    if (!input.productId || !['new_product', 'new_arrival', 'restock', 'product_update'].includes(input.event || '')) {
       return json({ error: 'A product and supported notification event are required' }, 400)
     }
 
@@ -49,7 +49,9 @@ export default {
       ? { title: 'Back in stock', body: `${product.name} is available again. Take another look before it sells out.` }
       : event === 'new_arrival'
         ? { title: 'New arrivals have landed', body: `Meet ${product.name} — a fresh addition to the AYO’S WEARS collection.` }
-        : { title: 'A new piece has arrived', body: `Discover ${product.name}, now available at AYO’S WEARS.` }
+        : event === 'product_update'
+          ? { title: 'A piece worth another look', body: `${product.name} is available now. Explore it at AYO’S WEARS.` }
+          : { title: 'A new piece has arrived', body: `Discover ${product.name}, now available at AYO’S WEARS.` }
 
     const imageRows = (product.product_images || []) as Array<{ path: string; sort_order: number }>
     const firstImage = [...imageRows].sort((a, b) => a.sort_order - b.sort_order)[0]
