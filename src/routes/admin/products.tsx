@@ -274,6 +274,7 @@ function AdminProducts() {
   async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor) return
+    const previousProduct = editor.id ? items.find((item) => item.id === editor.id) : undefined
     const name = editor.name.trim()
     const slug = slugify(editor.slug || name)
     const price = Number(editor.price)
@@ -424,6 +425,24 @@ function AdminProducts() {
       popular: editor.popular,
       createdAt: items.find((item) => item.id === savedProductId)?.createdAt || timestamp,
     }
+    const pushEvent = !editor.id
+      ? (editor.available ? (editor.newArrival ? 'new_arrival' : 'new_product') : null)
+      : previousProduct && !previousProduct.available && editor.available
+        ? 'restock'
+        : previousProduct && !previousProduct.newArrival && editor.newArrival && editor.available
+          ? 'new_arrival'
+          : null
+
+    if (pushEvent) {
+      const { error: pushError } = await supabase.functions.invoke('product-push', {
+        body: { productId: savedProductId, event: pushEvent },
+      })
+      if (pushError) {
+        console.error('Product saved, but customer push notification delivery failed:', pushError)
+        setError('Product saved, but customer notifications could not be sent. Check the push notification setup.')
+      }
+    }
+
     setImageRecords((current) => ({ ...current, [savedProductId]: savedImages }))
     setItems((current) => editor.id
       ? current.map((item) => item.id === savedProductId ? savedProduct : item)
