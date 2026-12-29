@@ -436,9 +436,13 @@ function AdminProducts() {
           ? 'new_arrival'
           : null
 
-    if (pushEvent && editor.notifyCustomers) {
+    const notificationEvent = editor.notifyCustomers && editor.available
+      ? (pushEvent || 'product_update')
+      : null
+
+    if (notificationEvent) {
       const { error: pushError } = await supabase.functions.invoke('product-push', {
-        body: { productId: savedProductId, event: pushEvent },
+        body: { productId: savedProductId, event: notificationEvent },
       })
       if (pushError) {
         console.error('Product saved, but customer push notification delivery failed:', pushError)
