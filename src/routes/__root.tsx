@@ -5,6 +5,7 @@ import { SITE_NAME, SITE_URL } from '@/lib/seo'
 import { AppDownloadBanner } from '@/components/AppDownloadBanner'
 
 import '../styles.css'
+import '../performance.css'
 
 const siteDescription =
   "AYO'S WEARS is a premium Nigerian fashion house — bespoke agbada, senator outfits, native shirts and women's traditional designs, tailored to your measurements and delivered across Nigeria."
