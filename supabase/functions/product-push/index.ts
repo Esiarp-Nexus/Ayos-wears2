@@ -73,6 +73,7 @@ export default {
           kind: 'announcement',
           title: copy.title,
           body: copy.body,
+          link: `/shop/product/${encodeURIComponent(product.slug)}`,
         })),
       )
       if (insertError) return json({ error: 'In-app notifications could not be saved' }, 500)

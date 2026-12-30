@@ -90,6 +90,7 @@ export interface Notification {
   createdAt: string
   read: boolean
   kind: 'payment' | 'order' | 'announcement'
+  link?: string | null
 }
 
 export interface Announcement {

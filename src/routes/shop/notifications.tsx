@@ -36,13 +36,16 @@ function NotificationsPage() {
       </header>
       <ul className="mt-6 space-y-3">
         {notifications.map((notification) => (
-          <li key={notification.id} className="glass flex gap-4 p-5">
-            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.read ? 'bg-transparent' : 'bg-accent'}`} />
-            <div>
-              <p className="font-bold">{notification.title}</p>
-              <p className="mt-1 text-sm text-muted">{notification.body}</p>
-              <p className="mt-2 text-xs text-muted">{formatDate(notification.createdAt, true)}</p>
-            </div>
+          <li key={notification.id}>
+            <a href={notification.link || undefined} className={`glass flex gap-4 p-5 ${notification.link ? 'transition hover:border-accent/50 hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''}`}>
+              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.read ? 'bg-transparent' : 'bg-accent'}`} />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">{notification.title}</p>
+                <p className="mt-1 text-sm text-muted">{notification.body}</p>
+                <p className="mt-2 text-xs text-muted">{formatDate(notification.createdAt, true)}</p>
+              </div>
+              {notification.link && <span className="self-center text-xs font-semibold text-accent">View piece →</span>}
+            </a>
           </li>
         ))}
       </ul>

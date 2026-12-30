@@ -319,7 +319,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         try {
           const { data: notificationData, error: notificationLoadError } = await supabase
             .from('notifications')
-            .select('id, customer_id, kind, title, body, read, created_at')
+            .select('id, customer_id, kind, title, body, link, read, created_at')
             .or(`customer_id.is.null,customer_id.eq.${session.user.id}`)
             .order('created_at', { ascending: false })
             .limit(50)
@@ -334,6 +334,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               kind: row.kind as Notification['kind'],
               title: row.title,
               body: row.body,
+              link: row.link,
               read: row.read,
               createdAt: row.created_at,
             })))
