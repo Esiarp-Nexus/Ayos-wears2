@@ -1,0 +1,29 @@
+/* AYO'S WEARS — high-refresh-friendly interaction layer.
+   Browsers follow the display's refresh rate; this keeps motion compositor-friendly. */
+@media (prefers-reduced-motion: no-preference) {
+  .glass-hover {
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .btn,
+  .icon-btn {
+    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease;
+  }
+
+  .glass-hover:active,
+  .btn:active,
+  .icon-btn:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Keep native touch scrolling in control and avoid scroll-linked JS work. */
+html {
+  overscroll-behavior-y: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
