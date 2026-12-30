@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowRight, Bell, Package, ShoppingBag, Sparkles } from 'lucide-react'
 import { Photo } from '@/components/Photo'
@@ -18,16 +19,20 @@ function greeting() {
 
 function ShopHome() {
   const { customer, cartCount, total, unreadCount, wishlist, notifications, products, categories, announcements, storeSettings, catalogueLoading, catalogueError } = useStore()
+  const { newArrivals, popular, savedCats, recommended, recent } = useMemo(() => {
+    const arrivals = products.filter((p) => p.newArrival)
+    const popularProducts = products.filter((p) => p.popular).slice(0, 4)
+    const savedCategories = new Set(products.filter((p) => wishlist.includes(p.id)).map((p) => p.categoryId))
+    const recommendations = (savedCategories.size
+      ? products.filter((p) => savedCategories.has(p.categoryId) && !wishlist.includes(p.id))
+      : products.filter((p) => p.featured)).slice(0, 4)
+    const recentProducts = [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4)
+    return { newArrivals: arrivals, popular: popularProducts, savedCats: savedCategories, recommended: recommendations, recent: recentProducts }
+  }, [products, wishlist])
   if (catalogueLoading) return <div className="grid min-h-[50vh] place-items-center" role="status" aria-label="Loading boutique"><div className="h-10 w-10 animate-spin rounded-full border-2 border-line border-t-[var(--accent)]" /></div>
   if (catalogueError) return <div className="glass mx-auto max-w-lg p-6 text-center text-sm text-rose-400">{catalogueError}</div>
   const first = customer?.name.split(' ')[0] ?? ''
   const banner = storeSettings.banner
-
-  const newArrivals = products.filter((p) => p.newArrival)
-  const popular = products.filter((p) => p.popular).slice(0, 4)
-  const savedCats = new Set(products.filter((p) => wishlist.includes(p.id)).map((p) => p.categoryId))
-  const recommended = (savedCats.size ? products.filter((p) => savedCats.has(p.categoryId) && !wishlist.includes(p.id)) : products.filter((p) => p.featured)).slice(0, 4)
-  const recent = [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4)
 
   return (
     <div className="space-y-14 sm:space-y-20">
@@ -76,7 +81,7 @@ function ShopHome() {
       </section>
 
       {/* Featured collections */}
-      <section>
+      <section style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 620px' }}>
         <SectionHead eyebrow="Featured collections" title="Shop by category" />
         <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
           {categories.map((c) => (
@@ -99,7 +104,7 @@ function ShopHome() {
       </section>
 
       {/* New arrivals */}
-      <section>
+      <section style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 520px' }}>
         <SectionHead eyebrow="Just landed" title="New arrivals" link />
         <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:gap-4">
           {newArrivals.map((p) => (
@@ -111,7 +116,7 @@ function ShopHome() {
       </section>
 
       {/* Announcements */}
-      <section className="grid gap-3 md:grid-cols-2">
+      <section className="grid gap-3 md:grid-cols-2" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 220px' }}>
         {announcements.map((a) => (
           <div key={a.id} className="glass flex items-start gap-4 p-5">
             <span className="icon-btn shrink-0">
@@ -123,7 +128,7 @@ function ShopHome() {
       </section>
 
       {/* Popular */}
-      <section>
+      <section style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 600px' }}>
         <SectionHead eyebrow="Most loved" title="Popular outfits" link />
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {popular.map((p) => (
@@ -133,7 +138,7 @@ function ShopHome() {
       </section>
 
       {/* Recommended + recently added + notifications */}
-      <section className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <section className="grid gap-6 lg:grid-cols-[1.6fr_1fr]" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 650px' }}>
         <div>
           <SectionHead eyebrow={savedCats.size ? 'Based on your wishlist' : 'Curated for you'} title="Recommended designs" />
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
