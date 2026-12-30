@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { ThemeProvider, themeBootScript } from '@/lib/theme'
 import { StoreProvider } from '@/lib/store'
 import { SITE_NAME, SITE_URL } from '@/lib/seo'
+import { AppDownloadBanner } from '@/components/AppDownloadBanner'
 
 import '../styles.css'
 
@@ -49,6 +50,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <ThemeProvider>
           <StoreProvider>{children}</StoreProvider>
         </ThemeProvider>
+        <AppDownloadBanner />
         <Scripts />
       </body>
     </html>
