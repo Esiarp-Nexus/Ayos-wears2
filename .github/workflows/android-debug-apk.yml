@@ -39,7 +39,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Capacitor build tools
-        run: npm install --no-save --package-lock=false @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+        run: npm install --no-save --package-lock=false @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/splash-screen@7
 
       - name: Generate Android project
         run: npx cap add android
@@ -85,6 +85,16 @@ jobs:
                   '</adaptive-icon>\n',
                   encoding="utf-8",
               )
+
+
+          # Native launch screen: branded navy canvas with the approved gold logo.
+          splash_svg = Path("assets/splash-screen.svg")
+          splash_png = cairosvg.svg2png(url=str(splash_svg), output_width=2048, output_height=2048)
+          splash_image = Image.open(io.BytesIO(splash_png)).convert("RGBA")
+          for folder_name in ("drawable", "drawable-land", "drawable-port", "drawable-nodpi"):
+              folder = res / folder_name
+              folder.mkdir(parents=True, exist_ok=True)
+              splash_image.save(folder / "splash.png", optimize=True)
 
           values = res / "values"
           values.mkdir(parents=True, exist_ok=True)
