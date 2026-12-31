@@ -58,7 +58,6 @@ jobs:
           icon = Image.open(io.BytesIO(png)).convert("RGBA")
           res = Path("android/app/src/main/res")
 
-          # Legacy launcher icons retain the full square artwork.
           densities = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
           for density, size in densities.items():
               folder = res / f"mipmap-{density}"
@@ -66,8 +65,6 @@ jobs:
               rendered = icon.resize((size, size), Image.Resampling.LANCZOS)
               rendered.save(folder / "ic_launcher.png", optimize=True)
               rendered.save(folder / "ic_launcher_round.png", optimize=True)
-
-              # Adaptive foreground keeps the complete emblem inside Android's safe zone.
               canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
               foreground_size = round(size * 0.66)
               foreground = icon.resize((foreground_size, foreground_size), Image.Resampling.LANCZOS)
@@ -78,18 +75,15 @@ jobs:
           adaptive.mkdir(parents=True, exist_ok=True)
           for name in ("ic_launcher", "ic_launcher_round"):
               (adaptive / f"{name}.xml").write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                  '    <background android:drawable="@color/launcher_background"/>\n'
-                  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
-                  '</adaptive-icon>\n',
+                  '<?xml version="1.0" encoding="utf-8"?>\\n'
+                  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+                  '    <background android:drawable="@color/launcher_background"/>\\n'
+                  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\\n'
+                  '</adaptive-icon>\\n',
                   encoding="utf-8",
               )
 
-
-          # Native launch screen: branded navy canvas with the approved gold logo.
-          splash_svg = Path("assets/app-icon.svg")
-          splash_png = cairosvg.svg2png(url=str(splash_svg), output_width=2048, output_height=2048)
+          splash_png = cairosvg.svg2png(url=str(source), output_width=2048, output_height=2048)
           splash_image = Image.open(io.BytesIO(splash_png)).convert("RGBA")
           for folder_name in ("drawable", "drawable-land", "drawable-port", "drawable-nodpi"):
               folder = res / folder_name
@@ -99,20 +93,14 @@ jobs:
           values = res / "values"
           values.mkdir(parents=True, exist_ok=True)
           colors = values / "colors.xml"
-          existing = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+          existing = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
           if "launcher_background" not in existing:
-              existing = existing.replace("</resources>", '    <color name="launcher_background">#07182D</color>\n</resources>')
-
+              existing = existing.replace("</resources>", '    <color name="launcher_background">#07182D</color>\\n</resources>')
           colors.write_text(existing, encoding="utf-8")
 
-          # Explicitly wire the branded artwork into Android's native launch themes.
-          # Android 12+ ignores androidSplashResourceName at launch and uses
-          # windowSplashScreenAnimatedIcon, so point that directly at our app icon.
           import re
-          styles_dir = res / "values"
-          styles_dir.mkdir(parents=True, exist_ok=True)
-          styles_file = styles_dir / "styles.xml"
-          styles_text = styles_file.read_text(encoding="utf-8") if styles_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+          styles_file = values / "styles.xml"
+          styles_text = styles_file.read_text(encoding="utf-8") if styles_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
           launch_style = re.compile(r'<style name="AppTheme.NoActionBarLaunch"[^>]*>.*?</style>', re.S)
           launch_replacement = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
                   <item name="android:background">@drawable/splash</item>
@@ -120,15 +108,13 @@ jobs:
           if launch_style.search(styles_text):
               styles_text = launch_style.sub(launch_replacement, styles_text)
           else:
-              styles_text = styles_text.replace("</resources>", launch_replacement + "\n</resources>")
+              styles_text = styles_text.replace("</resources>", launch_replacement + "\\n</resources>")
           styles_file.write_text(styles_text, encoding="utf-8")
 
-          # Android 12+ system splash screen: use the AYO'S WEARS launcher icon,
-          # never the Capacitor default icon. The launch background matches the app.
           v31 = res / "values-v31"
           v31.mkdir(parents=True, exist_ok=True)
           v31_file = v31 / "styles.xml"
-          v31_text = v31_file.read_text(encoding="utf-8") if v31_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+          v31_text = v31_file.read_text(encoding="utf-8") if v31_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
           v31_replacement = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
                   <item name="windowSplashScreenBackground">#07182D</item>
                   <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
@@ -138,9 +124,8 @@ jobs:
           if launch_style.search(v31_text):
               v31_text = launch_style.sub(v31_replacement, v31_text)
           else:
-              v31_text = v31_text.replace("</resources>", v31_replacement + "\n</resources>")
+              v31_text = v31_text.replace("</resources>", v31_replacement + "\\n</resources>")
           v31_file.write_text(v31_text, encoding="utf-8")
-
           PY
 
       - name: Sync Android project
@@ -158,17 +143,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Rebuild after correcting generated Android resource XML.
-
-      - name: Publish public APK release
+      - name: Publish public branded app download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk ayos-wears.apk
           if gh release view android-latest >/dev/null 2>&1; then
-            gh release upload android-latest "$APK#ayos-wears.apk" --clobber
+            gh release upload android-latest ayos-wears.apk --clobber
           else
-            gh release create android-latest "$APK#ayos-wears.apk" \
+            gh release create android-latest ayos-wears.apk \
               --title "AYO'S WEARS Android App" \
-              --notes "Public Android APK for AYO'S WEARS. Download ayos-wears.apk and install it on an Android device."
+              --notes "Public Android app download for AYO'S WEARS."
           fi
