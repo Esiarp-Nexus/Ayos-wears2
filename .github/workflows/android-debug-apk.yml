@@ -102,7 +102,45 @@ jobs:
           existing = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           if "launcher_background" not in existing:
               existing = existing.replace("</resources>", '    <color name="launcher_background">#07182D</color>\n</resources>')
+
           colors.write_text(existing, encoding="utf-8")
+
+          # Explicitly wire the branded artwork into Android's native launch themes.
+          # Android 12+ ignores androidSplashResourceName at launch and uses
+          # windowSplashScreenAnimatedIcon, so point that directly at our app icon.
+          import re
+          styles_dir = res / "values"
+          styles_dir.mkdir(parents=True, exist_ok=True)
+          styles_file = styles_dir / "styles.xml"
+          styles_text = styles_file.read_text(encoding="utf-8") if styles_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          launch_style = re.compile(r'<style name="AppTheme.NoActionBarLaunch"[^>]*>.*?</style>', re.S)
+          launch_replacement = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+                  <item name="android:background">@drawable/splash</item>
+              </style>'''
+          if launch_style.search(styles_text):
+              styles_text = launch_style.sub(launch_replacement, styles_text)
+          else:
+              styles_text = styles_text.replace("</resources>", launch_replacement + "\\n</resources>")
+          styles_file.write_text(styles_text, encoding="utf-8")
+
+          # Android 12+ system splash screen: use the AYO'S WEARS launcher icon,
+          # never the Capacitor default icon. The launch background matches the app.
+          v31 = res / "values-v31"
+          v31.mkdir(parents=True, exist_ok=True)
+          v31_file = v31 / "styles.xml"
+          v31_text = v31_file.read_text(encoding="utf-8") if v31_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          v31_replacement = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+                  <item name="windowSplashScreenBackground">#07182D</item>
+                  <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+                  <item name="windowSplashScreenIconBackgroundColor">#07182D</item>
+                  <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+              </style>'''
+          if launch_style.search(v31_text):
+              v31_text = launch_style.sub(v31_replacement, v31_text)
+          else:
+              v31_text = v31_text.replace("</resources>", v31_replacement + "\\n</resources>")
+          v31_file.write_text(v31_text, encoding="utf-8")
+
           PY
 
       - name: Sync Android project
