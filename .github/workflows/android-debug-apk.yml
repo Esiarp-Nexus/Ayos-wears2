@@ -101,7 +101,7 @@ jobs:
           colors = values / "colors.xml"
           existing = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           if "launcher_background" not in existing:
-              existing = existing.replace("</resources>", '    <color name="launcher_background">#030303</color>\n</resources>')
+              existing = existing.replace("</resources>", '    <color name="launcher_background">#07182D</color>\n</resources>')
           colors.write_text(existing, encoding="utf-8")
           PY
 
