@@ -88,7 +88,7 @@ jobs:
 
 
           # Native launch screen: branded navy canvas with the approved gold logo.
-          splash_svg = Path("assets/splash-screen.svg")
+          splash_svg = Path("assets/app-icon.svg")
           splash_png = cairosvg.svg2png(url=str(splash_svg), output_width=2048, output_height=2048)
           splash_image = Image.open(io.BytesIO(splash_png)).convert("RGBA")
           for folder_name in ("drawable", "drawable-land", "drawable-port", "drawable-nodpi"):
