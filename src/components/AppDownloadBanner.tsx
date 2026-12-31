@@ -1,68 +1,43 @@
 import { useEffect, useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download } from 'lucide-react'
 
-const apkUrl = import.meta.env.VITE_ANDROID_APK_URL as string | undefined
-const dismissedKey = 'ayos-android-app-prompt-dismissed-v1'
+const appUrl = import.meta.env.VITE_ANDROID_APK_URL as string | undefined
 
 export function AppDownloadBanner() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    if (!apkUrl || typeof window === 'undefined') return
+    if (!appUrl || typeof window === 'undefined') return
 
     const isAndroid = /Android/i.test(window.navigator.userAgent)
     const isInstalled = window.matchMedia('(display-mode: standalone)').matches
       || (window.navigator as Navigator & { standalone?: boolean }).standalone === true
     const isAdmin = window.location.pathname.startsWith('/admin')
-    const wasDismissed = window.localStorage.getItem(dismissedKey) === '1'
 
-    if (!isAndroid || isInstalled || isAdmin || wasDismissed) return
+    if (!isAndroid || isInstalled || isAdmin) return
 
     const timer = window.setTimeout(() => setVisible(true), 4500)
     return () => window.clearTimeout(timer)
   }, [])
 
-  if (!visible || !apkUrl) return null
-
-  function dismiss() {
-    window.localStorage.setItem(dismissedKey, '1')
-    setVisible(false)
-  }
+  if (!visible || !appUrl) return null
 
   return (
-    <aside
-      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-lg rounded-2xl border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--bg)_92%,transparent)] p-4 shadow-2xl backdrop-blur-xl"
-      role="dialog"
-      aria-label="Download the AYO'S WEARS Android app"
-    >
-      <div className="flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--glass-border)] bg-[var(--glass)] text-accent">
-          <Download size={20} />
+    <div className="fixed bottom-24 right-3 z-[70] sm:bottom-6 sm:right-6">
+      <a
+        href={appUrl}
+        className="glass glass-strong flex items-center gap-3 rounded-full border border-white/15 px-3 py-2.5 shadow-xl transition-transform duration-200 hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        aria-label="Download the AYO'S WEARS app"
+      >
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--glass)] text-accent">
+          <Download size={19} />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">AYO'S WEARS · Android app</p>
-          <h2 className="mt-1 font-serif text-xl leading-tight">Your boutique, one tap away.</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            Download our Android app for convenient access to collections, orders and updates.
-          </p>
-          <a
-            href={apkUrl}
-            download
-            className="btn btn-primary mt-3 min-h-10 w-full text-sm"
-            onClick={dismiss}
-          >
-            Download APK <Download size={15} />
-          </a>
-        </div>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="icon-btn h-8 w-8 shrink-0"
-          aria-label="Dismiss app download prompt"
-        >
-          <X size={15} />
-        </button>
-      </div>
-    </aside>
+        <span className="min-w-0 pr-2">
+          <span className="block text-xs font-bold">AYO'S WEARS · Download App</span>
+          <span className="mt-0.5 block text-[0.65rem] text-muted">Your boutique, one tap away</span>
+        </span>
+        <Download size={16} className="shrink-0 text-accent" />
+      </a>
+    </div>
   )
 }
