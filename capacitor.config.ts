@@ -4,7 +4,9 @@ const config: CapacitorConfig = {
   appId: 'com.ayoswears.store',
   appName: "AYO'S WEARS",
   webDir: 'www',
-  // Load the verified production storefront inside the native Android shell.\n  // The APK workflow also applies the approved AYO'S WEARS launcher icon.\n  server: {
+  // Load the verified production storefront inside the native Android shell.
+  // The APK workflow also applies the approved AYO'S WEARS launcher icon.
+  server: {
     url: 'https://ayoswears.vercel.app',
     cleartext: false,
     androidScheme: 'https',
