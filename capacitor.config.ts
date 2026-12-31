@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "AYO'S WEARS",
   webDir: 'www',
   server: {
-    url: 'https://ayos-wears-store.vercel.app',
+    url: 'https://ayoswears.vercel.app',
     cleartext: false,
     androidScheme: 'https',
   },
