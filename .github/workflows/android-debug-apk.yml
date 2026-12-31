@@ -75,11 +75,11 @@ jobs:
           adaptive.mkdir(parents=True, exist_ok=True)
           for name in ("ic_launcher", "ic_launcher_round"):
               (adaptive / f"{name}.xml").write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\\n'
-                  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-                  '    <background android:drawable="@color/launcher_background"/>\\n'
-                  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\\n'
-                  '</adaptive-icon>\\n',
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                  '    <background android:drawable="@color/launcher_background"/>\n'
+                  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+                  '</adaptive-icon>\n',
                   encoding="utf-8",
               )
 
@@ -93,14 +93,14 @@ jobs:
           values = res / "values"
           values.mkdir(parents=True, exist_ok=True)
           colors = values / "colors.xml"
-          existing = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          existing = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           if "launcher_background" not in existing:
-              existing = existing.replace("</resources>", '    <color name="launcher_background">#07182D</color>\\n</resources>')
+              existing = existing.replace("</resources>", '    <color name="launcher_background">#07182D</color>\n</resources>')
           colors.write_text(existing, encoding="utf-8")
 
           import re
           styles_file = values / "styles.xml"
-          styles_text = styles_file.read_text(encoding="utf-8") if styles_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          styles_text = styles_file.read_text(encoding="utf-8") if styles_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           launch_style = re.compile(r'<style name="AppTheme.NoActionBarLaunch"[^>]*>.*?</style>', re.S)
           launch_replacement = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
                   <item name="android:background">@drawable/splash</item>
@@ -108,13 +108,13 @@ jobs:
           if launch_style.search(styles_text):
               styles_text = launch_style.sub(launch_replacement, styles_text)
           else:
-              styles_text = styles_text.replace("</resources>", launch_replacement + "\\n</resources>")
+              styles_text = styles_text.replace("</resources>", launch_replacement + "\n</resources>")
           styles_file.write_text(styles_text, encoding="utf-8")
 
           v31 = res / "values-v31"
           v31.mkdir(parents=True, exist_ok=True)
           v31_file = v31 / "styles.xml"
-          v31_text = v31_file.read_text(encoding="utf-8") if v31_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          v31_text = v31_file.read_text(encoding="utf-8") if v31_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           v31_replacement = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
                   <item name="windowSplashScreenBackground">#07182D</item>
                   <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
@@ -124,7 +124,7 @@ jobs:
           if launch_style.search(v31_text):
               v31_text = launch_style.sub(v31_replacement, v31_text)
           else:
-              v31_text = v31_text.replace("</resources>", v31_replacement + "\\n</resources>")
+              v31_text = v31_text.replace("</resources>", v31_replacement + "\n</resources>")
           v31_file.write_text(v31_text, encoding="utf-8")
           PY
 
