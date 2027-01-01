@@ -42,9 +42,10 @@ function Entry() {
 
   useEffect(() => {
     const video = videoRef.current
-    if (!video) return
-    // Attempt muted autoplay; if the browser delays playback, retry when media is ready.
-    video.play().catch(() => undefined)
+    // Never let a failed or unsupported video hide the actual login page.
+    const fallback = window.setTimeout(() => setIntroVisible(false), 7000)
+    if (video) video.play().catch(() => undefined)
+    return () => window.clearTimeout(fallback)
   }, [])
 
   function finishIntro() {
@@ -71,6 +72,7 @@ function Entry() {
               if (video?.paused) video.play().catch(() => undefined)
             }}
             onEnded={finishIntro}
+            onError={finishIntro}
             className="h-full w-full object-cover"
           />
         </div>
