@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "AYO'S WEARS",
+  "short_name": "AYO'S WEARS",
+  "description": "The AYO'S WEARS luxury African fashion store.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#071B35",
+  "theme_color": "#071B35",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
