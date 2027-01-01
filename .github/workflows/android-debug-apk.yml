@@ -83,7 +83,8 @@ jobs:
                   encoding="utf-8",
               )
 
-          splash_png = cairosvg.svg2png(url=str(source), output_width=2048, output_height=2048)
+          splash_source = Path("assets/splash-screen.svg")
+          splash_png = cairosvg.svg2png(url=str(splash_source), output_width=2048, output_height=2048)
           splash_image = Image.open(io.BytesIO(splash_png)).convert("RGBA")
           for folder_name in ("drawable", "drawable-land", "drawable-port", "drawable-nodpi"):
               folder = res / folder_name
