@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
+import { useStore } from '@/lib/store'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -7,7 +8,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DAILY_WINDOW_MS = 10 * 60 * 1000
-const STORAGE_KEY = 'ayos-pwa-install-window'
+const STORAGE_KEY = 'ayos-pwa-install-window-v2'
 
 type InstallWindow = { day: string; startedAt: number; dismissed?: boolean }
 
@@ -17,6 +18,7 @@ function localDay() {
 }
 
 export function AppDownloadBanner() {
+  const { customer, hydrated, isAdministrator } = useStore()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [visible, setVisible] = useState(false)
   const touchStartX = useRef<number | null>(null)
@@ -24,44 +26,17 @@ export function AppDownloadBanner() {
   useEffect(() => {
     if (typeof window === 'undefined') return
 
-    const isAdmin = window.location.pathname.startsWith('/admin')
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches
       || (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-    if (isAdmin || isStandalone) return
+    if (isStandalone) return
 
-    // Register the existing worker so Chrome can evaluate the site for PWA install.
     if ('serviceWorker' in navigator) {
       void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
     }
 
-    let expiryTimer: number | undefined
-
     const handleInstallAvailable = (event: Event) => {
       event.preventDefault()
-      const promptEvent = event as BeforeInstallPromptEvent
-      setInstallPrompt(promptEvent)
-
-      let record: InstallWindow | null = null
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-        record = raw ? JSON.parse(raw) as InstallWindow : null
-      } catch {
-        record = null
-      }
-
-      const today = localDay()
-      if (!record || record.day !== today) {
-        record = { day: today, startedAt: Date.now() }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(record))
-      }
-
-      if (record.dismissed) return
-
-      const remaining = DAILY_WINDOW_MS - (Date.now() - record.startedAt)
-      if (remaining <= 0) return
-
-      setVisible(true)
-      expiryTimer = window.setTimeout(() => setVisible(false), remaining)
+      setInstallPrompt(event as BeforeInstallPromptEvent)
     }
 
     const handleInstalled = () => {
@@ -71,13 +46,38 @@ export function AppDownloadBanner() {
 
     window.addEventListener('beforeinstallprompt', handleInstallAvailable)
     window.addEventListener('appinstalled', handleInstalled)
-
     return () => {
       window.removeEventListener('beforeinstallprompt', handleInstallAvailable)
       window.removeEventListener('appinstalled', handleInstalled)
-      if (expiryTimer) window.clearTimeout(expiryTimer)
     }
   }, [])
+
+  useEffect(() => {
+    setVisible(false)
+    if (!hydrated || !customer?.id || isAdministrator || !installPrompt) return
+
+    let record: InstallWindow | null = null
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      record = raw ? JSON.parse(raw) as InstallWindow : null
+    } catch {
+      record = null
+    }
+
+    const today = localDay()
+    if (!record || record.day !== today) {
+      record = { day: today, startedAt: Date.now() }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(record)) } catch { /* optional */ }
+    }
+    if (record.dismissed) return
+
+    const remaining = DAILY_WINDOW_MS - (Date.now() - record.startedAt)
+    if (remaining <= 0) return
+
+    setVisible(true)
+    const timer = window.setTimeout(() => setVisible(false), remaining)
+    return () => window.clearTimeout(timer)
+  }, [customer?.id, hydrated, isAdministrator, installPrompt])
 
   const dismissForToday = () => {
     setVisible(false)
@@ -90,19 +90,24 @@ export function AppDownloadBanner() {
         dismissed: true,
       }))
     } catch {
-      // The card still dismisses for this page view if storage is unavailable.
+      // Dismiss the card for this page view even when storage is unavailable.
     }
   }
 
   const install = async () => {
     if (!installPrompt) return
-    await installPrompt.prompt()
-    const choice = await installPrompt.userChoice
-    setInstallPrompt(null)
-    if (choice.outcome === 'accepted') setVisible(false)
+    try {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice
+      setInstallPrompt(null)
+      if (choice.outcome === 'accepted') setVisible(false)
+    } catch {
+      setInstallPrompt(null)
+      setVisible(false)
+    }
   }
 
-  if (!visible || !installPrompt) return null
+  if (!visible || !installPrompt || !hydrated || !customer?.id || isAdministrator) return null
 
   return (
     <div
@@ -122,7 +127,7 @@ export function AppDownloadBanner() {
         </span>
         <button type="button" onClick={install} className="min-w-0 flex-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
           <span className="block text-sm font-bold">Install AYO'S WEARS</span>
-          <span className="mt-0.5 block text-xs text-muted">Add the web app to your home screen</span>
+          <span className="mt-0.5 block text-xs text-muted">Install the app on your home screen</span>
         </button>
         <button type="button" onClick={dismissForToday} aria-label="Dismiss install suggestion for today" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-white/10">
           <X size={18} />
