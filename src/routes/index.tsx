@@ -37,14 +37,21 @@ export const Route = createFileRoute('/')({
 function Entry() {
   const [introVisible, setIntroVisible] = useState(true)
   const [introFading, setIntroFading] = useState(false)
+  const [introStarted, setIntroStarted] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const introVideoUrl = new URL('../../AYOS_WEARS_Boutique_Opening_Login-1.mp4', import.meta.url).href
 
   useEffect(() => {
     const video = videoRef.current
-    // Never let a failed or unsupported video hide the actual login page.
-    const fallback = window.setTimeout(() => setIntroVisible(false), 7000)
-    if (video) video.play().catch(() => undefined)
+    // Give mobile browsers time to initialize the video. Only fall back if playback never starts.
+    const fallback = window.setTimeout(() => {
+      if (!video || video.paused || video.readyState < 2) finishIntro()
+    }, 15000)
+    const startPlayback = () => {
+      if (video && video.paused) video.play().catch(() => undefined)
+    }
+    startPlayback()
+    video?.load()
     return () => window.clearTimeout(fallback)
   }, [])
 
@@ -67,10 +74,15 @@ function Entry() {
             muted
             playsInline
             preload="auto"
+            onLoadedData={() => {
+              const video = videoRef.current
+              if (video?.paused) video.play().catch(() => undefined)
+            }}
             onCanPlay={() => {
               const video = videoRef.current
               if (video?.paused) video.play().catch(() => undefined)
             }}
+            onPlaying={() => setIntroStarted(true)}
             onEnded={finishIntro}
             onError={finishIntro}
             className="h-full w-full object-cover"
