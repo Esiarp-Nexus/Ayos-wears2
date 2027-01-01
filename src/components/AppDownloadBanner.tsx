@@ -26,9 +26,8 @@ export function AppDownloadBanner() {
   return (
     <div className="fixed bottom-24 right-3 z-[70] sm:bottom-6 sm:right-6">
       <a
-        href={appUrl}
-        target="_blank"
-        rel="noopener noreferrer"
+        href="/api/download-app"
+        download="ayos-wears.apk"
         onClick={() => setDownloadStarted(true)}
         className="glass glass-strong flex items-center gap-3 rounded-full border border-white/15 px-3 py-2.5 shadow-xl transition-transform duration-200 hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         aria-label="Download the AYO'S WEARS app"
