@@ -73,7 +73,7 @@ function Entry() {
             preload="auto"
             onEnded={finishIntro}
             onError={finishIntro}
-            className="h-full w-full object-contain sm:object-cover"
+            className="block h-full w-full object-contain object-center"
           />
         </div>
       )}
