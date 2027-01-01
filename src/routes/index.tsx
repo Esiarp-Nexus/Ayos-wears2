@@ -1,5 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
+import introVideoUrl from '../../AYOS_WEARS_Boutique_Opening_Login-1.mp4?url'
 import { ArrowRight, ShieldCheck, ShoppingBag } from 'lucide-react'
 import { ThemeToggle } from '@/components/Brand'
 import { img, srcSet } from '@/lib/format'
@@ -38,20 +39,38 @@ function Entry() {
   const [introVisible, setIntroVisible] = useState(true)
   const [introFading, setIntroFading] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const introVideoUrl = new URL('../../AYOS_WEARS_Boutique_Opening_Login-1.mp4', import.meta.url).href
 
   useEffect(() => {
     const video = videoRef.current
-    // Give mobile browsers time to initialize the video. Only fall back if playback never starts.
-    const fallback = window.setTimeout(() => {
-      if (!video || video.paused || video.readyState < 2) finishIntro()
-    }, 15000)
+    // Retry muted autoplay after the browser has selected and initialized the MP4.
+    let fallback: number | undefined
     const startPlayback = () => {
-      if (video && video.paused) video.play().catch(() => undefined)
+      if (!video || !video.paused) return
+      video.muted = true
+      video.play().then(() => {
+        if (fallback !== undefined) window.clearTimeout(fallback)
+      }).catch(() => {
+        // Mobile Chrome can reject the first autoplay attempt while initializing.
+        // Keep the intro visible and retry when the media becomes playable.
+      })
     }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') startPlayback()
+    }
+    video?.addEventListener('loadedmetadata', startPlayback)
+    video?.addEventListener('canplay', startPlayback)
+    document.addEventListener('visibilitychange', handleVisibility)
     video?.load()
     startPlayback()
-    return () => window.clearTimeout(fallback)
+    fallback = window.setTimeout(() => {
+      if (!video || video.readyState < 2 || video.paused) finishIntro()
+    }, 25000)
+    return () => {
+      if (fallback !== undefined) window.clearTimeout(fallback)
+      video?.removeEventListener('loadedmetadata', startPlayback)
+      video?.removeEventListener('canplay', startPlayback)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [])
 
   function finishIntro() {
@@ -73,14 +92,6 @@ function Entry() {
             muted
             playsInline
             preload="auto"
-            onLoadedData={() => {
-              const video = videoRef.current
-              if (video?.paused) video.play().catch(() => undefined)
-            }}
-            onCanPlay={() => {
-              const video = videoRef.current
-              if (video?.paused) video.play().catch(() => undefined)
-            }}
             onEnded={finishIntro}
             onError={finishIntro}
             className="h-full w-full object-cover"
