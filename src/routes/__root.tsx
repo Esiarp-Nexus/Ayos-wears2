@@ -49,9 +49,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <div className="ambient" aria-hidden="true" />
         <ThemeProvider>
-          <StoreProvider>{children}</StoreProvider>
+          <StoreProvider>
+            {children}
+            <AppDownloadBanner />
+          </StoreProvider>
         </ThemeProvider>
-        <AppDownloadBanner />
         <Scripts />
       </body>
     </html>
