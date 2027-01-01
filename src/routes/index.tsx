@@ -1,4 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
+import introVideoUrl from '../../InShot_20270101_215326794.mp4?url'
 import { ArrowRight, ShieldCheck, ShoppingBag } from 'lucide-react'
 import { ThemeToggle } from '@/components/Brand'
 import { img, srcSet } from '@/lib/format'
@@ -34,7 +36,47 @@ export const Route = createFileRoute('/')({
 })
 
 function Entry() {
+  const [introVisible, setIntroVisible] = useState(true)
+  const [introFading, setIntroFading] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    const video = videoRef.current
+    const start = () => {
+      if (video && video.paused) video.play().catch(() => undefined)
+    }
+    video?.addEventListener('canplay', start)
+    video?.addEventListener('loadedmetadata', start)
+    video?.load()
+    start()
+    return () => {
+      video?.removeEventListener('canplay', start)
+      video?.removeEventListener('loadedmetadata', start)
+    }
+  }, [])
+
+  function finishIntro() {
+    setIntroFading(true)
+    window.setTimeout(() => setIntroVisible(false), 1000)
+  }
+
   return (
+    <>
+      {introVisible && (
+        <div className={`fixed inset-0 z-[100] flex items-center justify-center bg-black transition-opacity duration-1000 ${introFading ? 'pointer-events-none opacity-0' : 'opacity-100'}`} aria-hidden="true">
+          <video
+            ref={videoRef}
+            src={introVideoUrl}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            onEnded={finishIntro}
+            onError={finishIntro}
+            className="h-full w-full object-contain sm:object-cover"
+          />
+        </div>
+      )}
     <main className="relative flex min-h-dvh flex-col overflow-hidden">
       {/* Full-bleed fashion imagery behind the login choices */}
       <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -136,6 +178,7 @@ function Entry() {
 
             <footer className="px-5 pb-6 text-xs text-muted sm:px-10">© {new Date().getFullYear()} AYO&rsquo;S WEARS. All rights reserved.</footer>
     </main>
+    </>
   )
 }
 
