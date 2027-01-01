@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ShieldCheck, ShoppingBag } from 'lucide-react'
 import { ThemeToggle } from '@/components/Brand'
 import { img, srcSet } from '@/lib/format'
@@ -34,7 +35,43 @@ export const Route = createFileRoute('/')({
 })
 
 function Entry() {
+  const [introVisible, setIntroVisible] = useState(true)
+  const [introFading, setIntroFading] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const introVideoUrl = new URL('../../AYOS_WEARS_Boutique_Opening_Login-1.mp4', import.meta.url).href
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const playback = video.play()
+    if (playback) playback.catch(() => finishIntro())
+  }, [])
+
+  function finishIntro() {
+    setIntroFading(true)
+    window.setTimeout(() => setIntroVisible(false), 1100)
+  }
+
   return (
+    <>
+      {introVisible && (
+        <div
+          className={`fixed inset-0 z-[100] bg-[#07111f] transition-opacity duration-1000 ease-in-out ${introFading ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+          aria-hidden="true"
+        >
+          <video
+            ref={videoRef}
+            src={introVideoUrl}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            onEnded={finishIntro}
+            onError={finishIntro}
+            className="h-full w-full object-cover"
+          />
+        </div>
+      )}
     <main className="relative flex min-h-dvh flex-col overflow-hidden">
       {/* Full-bleed fashion imagery behind the login choices */}
       <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -136,6 +173,7 @@ function Entry() {
 
             <footer className="px-5 pb-6 text-xs text-muted sm:px-10">© {new Date().getFullYear()} AYO&rsquo;S WEARS. All rights reserved.</footer>
     </main>
+    </>
   )
 }
 
