@@ -92,9 +92,9 @@ function Entry() {
             muted
             playsInline
             preload="auto"
+            poster={img('/img/hero.png', { w: 1280, q: 82 })}
             onEnded={finishIntro}
-            onError={finishIntro}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain sm:object-cover"
           />
         </div>
       )}
