@@ -37,7 +37,6 @@ export const Route = createFileRoute('/')({
 function Entry() {
   const [introVisible, setIntroVisible] = useState(true)
   const [introFading, setIntroFading] = useState(false)
-  const [introStarted, setIntroStarted] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const introVideoUrl = new URL('../../AYOS_WEARS_Boutique_Opening_Login-1.mp4', import.meta.url).href
 
@@ -50,8 +49,8 @@ function Entry() {
     const startPlayback = () => {
       if (video && video.paused) video.play().catch(() => undefined)
     }
-    startPlayback()
     video?.load()
+    startPlayback()
     return () => window.clearTimeout(fallback)
   }, [])
 
@@ -82,7 +81,6 @@ function Entry() {
               const video = videoRef.current
               if (video?.paused) video.play().catch(() => undefined)
             }}
-            onPlaying={() => setIntroStarted(true)}
             onEnded={finishIntro}
             onError={finishIntro}
             className="h-full w-full object-cover"
