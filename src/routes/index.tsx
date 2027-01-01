@@ -43,8 +43,8 @@ function Entry() {
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    const playback = video.play()
-    if (playback) playback.catch(() => finishIntro())
+    // Attempt muted autoplay; if the browser delays playback, retry when media is ready.
+    video.play().catch(() => undefined)
   }, [])
 
   function finishIntro() {
@@ -66,8 +66,11 @@ function Entry() {
             muted
             playsInline
             preload="auto"
+            onCanPlay={() => {
+              const video = videoRef.current
+              if (video?.paused) video.play().catch(() => undefined)
+            }}
             onEnded={finishIntro}
-            onError={finishIntro}
             className="h-full w-full object-cover"
           />
         </div>
